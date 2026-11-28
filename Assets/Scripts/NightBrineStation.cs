@@ -110,7 +110,7 @@ namespace AfterHours
             StreetRoomSurface(yard,"泄洪廊顶",new(295,2.8f,-31),new(22.25f,.24f,6.25f),plaster,2.2f);
             foreach(float z in new[]{-34f,-28f})
                 StreetRoomSurface(yard,"混凝土侧墙",new(295,1.35f,z),new(22,2.7f,.24f),brick,2.1f);
-            StreetRoomSurface(yard,"泄洪廊尽头",new(306,1.35f,-31),new(.25f,2.7f,6),plaster,2.1f);
+            DressEastLanding(yard);
             floodGate=Box("隔离卷闸",new(284,1.34f,-31),new(.17f,2.68f,6),paintedIron,yard);
             BuildEastGallery(yard);
             WallSign("泄洪廊",new(283.85f,2.81f,-31),90,new(1.42f,.3f),.16f);
@@ -119,9 +119,7 @@ namespace AfterHours
                 float x=286.5f+i*8;
                 StreetRoomLight(yard,new(x,2.24f,-32.9f),new(.18f,-1,.28f),new(.45f,.81f,.70f),1.75f,2.66f);
             }
-            Box("出口检修门",new(305.6f,1.14f,-31),new(.2f,2.28f,1.64f),paintedIron,yard);
-            Box("逃生推栓",new(305.43f,1.16f,-31),new(.22f,.09f,1.16f),brass,yard);
-            WallSign("出口",new(305.42f,1.83f,-31),90,new(.62f,.29f),.15f);
+            WallSign("出口",new(305.79f,2.49f,-31),90,new(.66f,.23f),.13f);
         }
 
         void RefreshBrineStation(BrineRun run)

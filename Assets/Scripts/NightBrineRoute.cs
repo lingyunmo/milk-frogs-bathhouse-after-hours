@@ -70,7 +70,7 @@ namespace AfterHours
         internal static readonly Rect Room = Rect.MinMaxRect(263, 10, 274, 18);
         internal static readonly Rect Gallery = Rect.MinMaxRect(284,-34,306,-28);
         internal static readonly Vector3 Dial = new(269.6f,1.42f,9.77f), Sample = new(270,1.02f,15.4f),
-            Socket = new(273,1.04f,-30.5f), Exit = new(304.6f,1.32f,-31);
+            Socket = new(273,1.04f,-30.5f), Exit = new(305.73f,1.14f,-31);
         internal static readonly (string Place, Vector3 Point, string Left, string Right, int A, int B)[] Marks =
         {
             ("水文站南墙",new(190,1.72f,7.76f),"桥","灯",0,2),
@@ -112,7 +112,7 @@ namespace AfterHours
             Ticket.Overrun when run.radiationLost => (LostTitle,"离门还剩几步，胸前的辐射计已响成一声。奶娃拖着你的袖口往背风处挪。监测带上，你的那一栏停在红区。"),
             Ticket.Overrun when run.missedExit => (LostTitle,"东闸开着。奶娃在另一头敲了三下，等你的第四声。核爆掀开廊顶时，录音在这里断了。"),
             Ticket.Overrun => (LostTitle,"南堤停止回话。隔离闸的最后一段录音里，早已撤走的人还在报数。第二次核爆之后，再没有人接班。"),
-            _ => (ClearTitle,"你在东堤外翻过身。核爆云遮住了整条街。奶娃把闸压到最后一刻。隔离线外，接你的值班员在名单末尾写下：一人生还。")
+            _ => (ClearTitle,"东闸在身后落了锁。门里敲了三下。堤外那把椅子还空着，帽子就搁在座上。核事故交班簿的末行，后来只填了一个人。")
         };
 
         internal static Vector3 Handwheel(int side) => new(268.4f,1.08f,side==0 ? -34.65f : -27.45f);
@@ -195,7 +195,7 @@ namespace AfterHours
                 },()=>State.brine.Fighting && State.brine.divertCooldown<=0);
             }
             brineExit=Target(BrineRoute.Exit,"拉开逃生栓",.65f,()=>EndBrine(true),
-                ()=>State.brine.stage==BrineStage.Flight && State.brine.gateReleased);
+                ()=>State.brine.stage==BrineStage.Flight && State.brine.gateReleased && Player.Feet.x<NightWorld.HatchHinge.x);
         }
 
         void RecordMark(int i)

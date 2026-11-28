@@ -22,6 +22,7 @@ namespace AfterHours
         VisualElement objectiveBlock, equipmentHints, prompt, promptHold, status, repairSlot, torchSlot, runHint, crouchHint;
         VisualElement staminaBlock, pickupCard, pickupArt, areaCard, minimapRing, north, curtain, chapter, letterbox;
         VisualElement grainLayer, toastBox;
+        Action revealIncident;
         VisualElement mapHousing, equipmentHousing;
         NightReticle reticle;
         NightDetentionLock detentionLock;
@@ -152,6 +153,7 @@ namespace AfterHours
 
         internal void Show(NightScreen screen)
         {
+            revealIncident=null;
             subpage = "";
             if (screen != NightScreen.Inventory) fromPause = false;
             if (screen == NightScreen.Title) titleElapsed = 0;
@@ -511,7 +513,8 @@ namespace AfterHours
                 scene.SendToBack();
             }
             var ending = brineEnding ? BrineRoute.Epilogue(ticket,game.State.brine) : NightShiftTrail.Ending(game.State);
-            Area(veil, "screen ending-scrim").style.backgroundImage = new StyleBackground(NightInterfaceArt.LeftScrim);
+            var recordShade=Area(veil, "screen ending-scrim");
+            recordShade.style.backgroundImage = new StyleBackground(NightInterfaceArt.LeftScrim);
             if (ticket == Ticket.CoreCargo)
             {
                 var sample = Area(veil, "cargo-prop");
@@ -541,18 +544,22 @@ namespace AfterHours
             Stagger(column, 0);
             if (fallout)
             {
+                recordShade.style.display = DisplayStyle.None;
                 column.style.display = DisplayStyle.None;
                 Button skip = null;
                 void ShowRecord()
                 {
                     if (column.style.display.value != DisplayStyle.None) return;
+                    revealIncident=null;
+                    game.RevealFalloutRecord();
+                    recordShade.style.display = DisplayStyle.Flex;
                     column.style.display = DisplayStyle.Flex;
                     skip.RemoveFromHierarchy();
                     Focus(retry);
                 }
                 skip = Act(veil,"查看事故记录",ShowRecord,"sheet-action fallout-skip","reveal-ending");
                 Focus(skip);
-                column.schedule.Execute(ShowRecord).StartingIn(3100);
+                revealIncident=ShowRecord;
             }
             else Focus(retry);
         }
@@ -829,6 +836,7 @@ namespace AfterHours
         internal void Tick()
         {
             var screen = game.ScreenState;
+            if(revealIncident!=null && game.FalloutRecordDue) revealIncident();
             float now = Time.unscaledTime;
             foreach (var (row, on) in switches) row.EnableInClassList("switch--on", on());
             if (toast != null)

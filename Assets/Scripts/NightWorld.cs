@@ -227,6 +227,7 @@ namespace AfterHours
         {
             Font.textureRebuilt-=RefreshSignAtlas;
             ReleaseEastGallery();
+            ReleaseLanding();
             DisposeBrineStreetDamage();
             if(feedInk) Object.Destroy(feedInk);
             if(gridAmber) Object.Destroy(gridAmber);

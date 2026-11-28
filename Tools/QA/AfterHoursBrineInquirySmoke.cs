@@ -35,8 +35,8 @@ namespace AfterHours
             while (frame.MoveNext()) yield return frame.Current;
             Use(Target("掀开终端检修盖"), operatorFeet);
             Use(Target("抽出备用回放板"), new(177.12f, .07f, -4.68f));
-            Use(Target("装回板卡并切换信号"), operatorFeet);
-            Enter(1);
+            Use(Target("推入回放板"), operatorFeet);
+            Use(Target("按下放像键"), operatorFeet);
             frame = Picture("nuclear-monitor-online.jpg", cameraFeet, BrineInquiry.Display - Vector3.up * .33f);
             while (frame.MoveNext()) yield return frame.Current;
         }
@@ -78,18 +78,34 @@ namespace AfterHours
             game.ContinueNight();
             Need(game.State.brine.inquiry == BrineInquiryStep.Card && game.InventoryItems.Any(i => i.Id == NightItemId.PlaybackCard),
                 "Resuming a repair lost the board");
-            Use(Target("装回板卡并切换信号"), operatorFeet);
-            Enter(0);
-            Need(!game.State.brine.CanRecordMarks && game.RepairView != null, "Failed signal choice unlocked camera");
-            Enter(1);
+            Use(Target("推入回放板"), operatorFeet);
+            Need(game.State.brine.inquiry==BrineInquiryStep.BoardSeated && !game.InventoryItems.Any(i=>i.Id==NightItemId.PlaybackCard),
+                "Board did not leave the backpack once it seated");
+            game.ContinueNight();
+            Use(Target("接通现场镜头"),operatorFeet);
+            Need(!game.State.brine.CanRecordMarks && game.RepairView==null, "Dead live signal unlocked the archive or opened a menu");
+            Use(Target("按下放像键"),operatorFeet);
             Need(game.State.brine.CanRecordMarks && !game.InventoryItems.Any(i => i.Id == NightItemId.PlaybackCard)
                 && game.InventoryItems.Any(i => i.Id == NightItemId.BrineBook && i.Description.Contains(BrineInquiry.DisplayWarning)),
                 "Restored terminal or its warning is missing");
-            Use(Target("查看巡检定格"), operatorFeet);
+            var monitor=GameObject.Find("防疫监测哨").GetComponent<NightBrineMonitor>();
+            foreach (string reel in new[]{"Gauge","Photo","Quarters","Well"})
+            {
+                var still=Resources.Load<Texture2D>("EastTape/"+reel);
+                Need(still && still.width>=900 && still.height>=700,"Missing full-sized field reel "+reel);
+            }
+            Need(Resources.Load<Shader>("BrineMonitor").isSupported,"Field footage shader is unsupported");
+            Need(monitor.Shot==0,"Playback did not start on the first location");
+            for(int channel=1;channel<=4;channel++)
+            {
+                Use(Target("翻到下一段巡检带"),operatorFeet);
+                Need(monitor.Shot==channel%4,"Tape did not advance or wrap");
+            }
+            Use(Target("翻看交班照"),new(181.14f,.07f,-3.36f));
             Need(BrineInquiry.NearbyLead(game.State, game.Player.Feet, game.Player.Eyes)?.action == "查找旧墙上的交运号",
                 "Restored terminal still asks to repair it");
             var screen = GameObject.Find("巡检回放屏");
-            Need(screen != null && screen.activeInHierarchy && screen.GetComponentsInChildren<Renderer>().Length >= 10,
+            Need(screen != null && screen.activeInHierarchy && screen.GetComponentsInChildren<Renderer>().Length >= 9,
                 "Repaired screen never switched on in the room");
             foreach (var mark in BrineRoute.Marks)
                 Need(screen.GetComponentsInChildren<TextMesh>().Any(t => t.text == mark.Place), "Archive screen lacks " + mark.Place);

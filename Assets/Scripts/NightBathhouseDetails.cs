@@ -84,8 +84,10 @@ namespace AfterHours
             var baseplate=Box("搪瓷牌",center,new Vector3(size.x,size.y,.067f),steel);
             baseplate.GetComponent<Collider>().enabled=false;
             var rotation=Quaternion.Euler(0,yaw,0);
+            baseplate.transform.rotation=rotation;
             var panel=Box("搪瓷牌面",center+rotation*Vector3.back*.039f,
                 new Vector3(size.x-.037f,size.y-.035f,.008f),wood);
+            panel.transform.rotation=rotation;
             panel.GetComponent<Collider>().enabled=false;
             var caption=new GameObject(words).AddComponent<TextMesh>();
             caption.transform.SetParent(root);
@@ -107,7 +109,7 @@ namespace AfterHours
 
         static void FitLetters(TextMesh caption,float width,float height)
         {
-            Vector3 actual=caption.GetComponent<Renderer>().bounds.size;
+            Vector3 actual=Vector3.Scale(caption.GetComponent<Renderer>().localBounds.size,caption.transform.lossyScale);
             float scale=Mathf.Min(width/Mathf.Max(.001f,actual.x),height/Mathf.Max(.001f,actual.y));
             caption.transform.localScale *= scale;
         }

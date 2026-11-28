@@ -160,7 +160,7 @@ namespace AfterHours
                     var axis=(JetCurve(t+.004f,branch,split)-JetCurve(t-.004f,branch,split)).normalized;
                     var right=Vector3.Cross(axis,Vector3.right).normalized;
                     var forward=Vector3.Cross(axis,right);
-                    float taper=(jet==0?.027f:.009f)*Mathf.Lerp(1,.24f,Mathf.Pow(t,.73f));
+                    float taper=(jet==0?.036f:.012f)*Mathf.Lerp(1,.34f,Mathf.Pow(t,.73f));
                     float radius=taper*(1+.10f*t*Mathf.Sin(t*32+jet*2));
                     for(int j=0;j<sides;j++)
                     {

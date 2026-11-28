@@ -58,6 +58,7 @@ namespace AfterHours
             var fronts=AfterHoursFrontSmoke.Verify(game);
             while(fronts.MoveNext()) yield return fronts.Current;
             AfterHoursBlastSmoke.Verify(game);
+            AfterHoursDrifterRigSmoke.Verify(game);
             AfterHoursStreetDamageSmoke.Verify(game);
             AfterHoursIndoorResponseSmoke.Verify(game);
             AfterHoursBrineRadiationSmoke.Verify(game);
@@ -95,7 +96,7 @@ namespace AfterHours
                 game.State.brine.stage=safe ? BrineStage.Flight : BrineStage.Defence;
                 game.State.brine.gateReleased=safe;
                 Call("EndBrine",safe);
-                yield return new WaitForSecondsRealtime(3.8f);
+                yield return new WaitForSecondsRealtime(safe ? NightGame.EastRecordAt+.5f : 3.8f);
                 Call("FrameFalloutShot");
                 frame=CaptureField(Path.Combine(folder,safe?"nuclear-survivor.jpg":"nuclear-loss.jpg"),ui,false);
                 while(frame.MoveNext()) yield return frame.Current;
@@ -379,7 +380,7 @@ namespace AfterHours
                  "An obstacle blocks the walkable evacuation corridor");
             // Run from the checkpoint at the last valve, around the sampling desk and through the opened gate.
             WalkTo(new Vector3(game.Player.Feet.x,0,-32.2f));
-            WalkTo(new Vector3(303.7f,0,-32.2f));
+            WalkTo(new Vector3(304.15f,0,-31.82f));
             var exit=Target("拉开逃生栓");
             game.Player.Eyes.LookAt(exit.Position);
             Physics.SyncTransforms();Call("FocusTarget",0f);
@@ -387,6 +388,7 @@ namespace AfterHours
             for(float heldTime=0;heldTime<exit.Hold;heldTime+=.05f) Call("TickBrine",.05f);
             exit.Use();
             Need(s.escaped && NightTickets.Result(s)==Ticket.NuclearEscape && NightTickets.Stamped(Ticket.NuclearEscape),"Tunnel did not award nuclear ending");
+            AfterHoursThresholdSmoke.Verify(game);
             Need(NightTickets.Stamped(Ticket.CoreCargo) && NightTickets.Stamped(Ticket.Overrun),"Missing saved tickets");
             Need(Resources.Load<Shader>("BrineFireCloud").isSupported && Resources.Load<Shader>("BrineFallout").isSupported && Resources.Load<Texture2D>("Interface/Items/BrineCase") &&
                 Resources.Load<Texture2D>("BrineDrifter") && Resources.Load<Shader>("BrineSilhouette").isSupported,"Missing encounter art");
