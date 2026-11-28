@@ -44,7 +44,7 @@ namespace AfterHours
             }
             var warning=frame+new Vector3(.06f,-.565f,-.122f);
             Fixed("架沿上的旧封签",warning,new(1.13f,.081f,.007f),ivory);
-            ScreenText("样芯严禁接入南堤隔离闸",hut,warning+Vector3.back*.0055f,1.04f,.062f,new(.36f,.105f,.075f));
+            ScreenText(BrineInquiry.DisplayWarning,hut,warning+Vector3.back*.0055f,1.04f,.062f,new(.36f,.105f,.075f));
             for(int i=0;i<18;i++)
             {
                 float x=frame.x-.54f+i*.063f;

@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace AfterHours
 {
@@ -55,7 +56,7 @@ namespace AfterHours
             Aim(wall + new Vector3(0, -1.65f, -3.7f), wall);
             game.ExposeSurvey();
             Need(game.State.brine.rubbings == 0 && game.State.brine.exposures.All(string.IsNullOrEmpty)
-                && targets.Where(t => t.Label == "拓下旧线记号").All(t => !t.Available()), "Wall bypassed the locked archive");
+                && targets.Where(t => t.Label == BrineRoute.MarkAction).All(t => !t.Available()), "Wall bypassed the locked archive");
             Call("ToggleFinder");
 
             bool BlockedAtDoor() => Physics.Raycast(new Vector3(177, 1.4f, -9.05f), Vector3.forward, 1.1f,
@@ -64,6 +65,14 @@ namespace AfterHours
             Use(Target("翻看借匙牌"), threshold);
             Need(BrineInquiry.NearbyLead(game.State, game.Player.Feet, game.Player.Eyes)?.action == "看看门边的借匙牌",
                 "The main shift objective still covers the monitoring hut");
+            var ui = (NightInterface)typeof(NightGame).GetField("hud", Flags).GetValue(game);
+            var root = game.GetComponentInChildren<UIDocument>().rootVisualElement;
+            ui.Tick();
+            var localGoal = root.Q<Label>(className: "objective-text").text;
+            game.SetScreen(NightScreen.Pause);
+            Need(localGoal == "看看门边的借匙牌" && root.Q<Label>(className: "brief-objective").text == localGoal,
+                "Pausing at the hut switched to an unrelated work order");
+            game.SetScreen(NightScreen.Play);
             Aim(new(155,.07f,-18),new(153,1.45f,-18));
             Need(!BrineInquiry.NearbyLead(game.State, game.Player.Feet, game.Player.Eyes).HasValue, "Local clues escaped the hut area");
             Need(BlockedAtDoor() && !game.CanCrossKeyDoors(threshold, threshold + Vector3.forward * 2.6f), "Locked hut admits player or hunter");
@@ -102,7 +111,7 @@ namespace AfterHours
                 Need(monitor.Shot==channel%4,"Tape did not advance or wrap");
             }
             Use(Target("翻看交班照"),new(181.14f,.07f,-3.36f));
-            Need(BrineInquiry.NearbyLead(game.State, game.Player.Feet, game.Player.Eyes)?.action == "查找旧墙上的交运号",
+            Need(BrineInquiry.NearbyLead(game.State, game.Player.Feet, game.Player.Eyes)?.action == "记录墙上的交运号",
                 "Restored terminal still asks to repair it");
             var screen = GameObject.Find("巡检回放屏");
             Need(screen != null && screen.activeInHierarchy && screen.GetComponentsInChildren<Renderer>().Length >= 9,

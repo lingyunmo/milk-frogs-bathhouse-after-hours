@@ -86,9 +86,9 @@ namespace AfterHours
                 {
                     var lead = NightFieldOrders.Direction(order, state);
                     string note = order == FieldOrder.Drain && !(state.power && state.sinkStage == 2)
-                        ? lead.place + "　/　或修水槽，开排水泵"
+                        ? lead.place + "　／　备用排水泵接二楼水槽"
                         : order == FieldOrder.Radio && state.power && state.annexIsolated && !state.annexRelay
-                            ? lead.place + "　/　也可修复副楼中继机"
+                            ? lead.place + "　／　副楼中继机也可转接"
                             : order == FieldOrder.Lights ? "机位已标在街区地图上" : lead.place;
                     Type(copy, lead.action + "　·　" + note, "order-note");
                 }

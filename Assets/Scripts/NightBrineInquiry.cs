@@ -24,10 +24,10 @@ namespace AfterHours
             return Mathf.Abs(Mathf.Lerp(from.x, to.x, t) - Door.x) > 1.27f;
         }
 
-        internal const string LockNotice = "铅封上有个红章：要查墙上的老号码，到堤口防疫监测哨。";
-        internal const string DoorNote = "钥匙借去量水了。还在水文站正门右手的黄板上，谁夜班谁带回来。";
+        internal const string LockNotice = "冷样封存。旧线交运号存根已移交堤口防疫监测哨。";
+        internal const string DoorNote = "去水文站量水。钥匙挂正门黄板，晚班记得带回来。——许";
         internal const string DisplayTitle = "巡检回放   /   87·07·17";
-        internal const string DisplayWarning = "严禁把样芯接入南堤隔离闸";
+        internal const string DisplayWarning = "样芯严禁接入南堤隔离闸";
         internal static (string action, string place)? NearbyLead(NightState state, Vector3 feet, Transform eyes)
         {
             var run = state.brine;
@@ -44,7 +44,7 @@ namespace AfterHours
                 if (run.CanRecordMarks)
                     for (int i = 0; i < BrineRoute.Marks.Length; i++)
                         if ((run.rubbings & (1 << i)) == 0 && LookingAt(BrineRoute.Marks[i].Point, 4.1f))
-                            return ("拓下交运号", BrineRoute.Marks[i].Place);
+                            return (BrineRoute.MarkAction, BrineRoute.Marks[i].Place);
                 return null;
             }
             return run.inquiry switch
@@ -52,17 +52,17 @@ namespace AfterHours
                 BrineInquiryStep.Sealed => ("看看门边的借匙牌", "堤口   /   防疫监测哨"),
                 BrineInquiryStep.Key => ("打开监测哨", "手里的黄签钥匙"),
                 BrineInquiryStep.Open => ("检查巡检终端", "巡检机   /   台面"),
-                BrineInquiryStep.Fault => ("拆一块备用回放板", "西墙   /   退役录像机  B"),
+                BrineInquiryStep.Fault => ("寻找备用回放板", "监测哨   /   旧设备架"),
                 BrineInquiryStep.Card => ("插回回放板", "巡检机   /   蓝漆卡槽"),
                 BrineInquiryStep.BoardSeated => ("播放巡堤 B 带", "录像机   /   放像键"),
-                _ when run.rubbings == 15 => ("拨开四位字轮", "照相馆东侧   /   冷样保管间"),
-                _ => ("查找旧墙上的交运号", "四处留影   /   背包里有巡检抄页")
+                _ when run.rubbings == 15 => ("核对保管间的门锁", "照相馆东侧   /   冷样保管间"),
+                _ => ("记录墙上的交运号", "背包   /   巡检机抄页")
             };
         }
 
         internal static string Transcript(BrineRun run)
         {
-            string page = DisplayTitle + "\n「最后一班巡完堤，把四段交运号留在外墙。看准井口，从进水头往下抄。」";
+            string page = DisplayTitle + "\n「以后来取样的，沿堤找这四面墙。交运号都在，漆褪了就拿纸拓。」";
             for (int i = 0; i < BrineRoute.Marks.Length; i++)
                 page += "\n" + BrineRoute.Marks[i].Place + "   " + ((run.rubbings & (1 << i)) == 0 ? "待勘" : BrineRoute.FieldRecord(i, run.wheel));
             return page + "\n\n收存处：照相馆以东，冷样保管间。\n" + DisplayWarning + "。合闸后，桥上不再放行。";

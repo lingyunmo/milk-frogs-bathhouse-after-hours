@@ -143,6 +143,36 @@ namespace AfterHours
 
         static void Focus(VisualElement element) => element?.schedule.Execute(() => element.Focus()).StartingIn(40);
 
+        static void BindReadingKeys(VisualElement page, ScrollView scroll)
+        {
+            page.RegisterCallback<NavigationMoveEvent>(evt =>
+            {
+                float offset = evt.direction switch
+                {
+                    NavigationMoveEvent.Direction.Up => -60f,
+                    NavigationMoveEvent.Direction.Down => 60f,
+                    _ => 0f
+                };
+                if (offset == 0f) return;
+                scroll.verticalScroller.value += offset;
+                evt.StopPropagation();
+            }, TrickleDown.TrickleDown);
+            page.RegisterCallback<KeyDownEvent>(evt =>
+            {
+                var rail = scroll.verticalScroller;
+                float height = scroll.contentViewport.layout.height;
+                switch (evt.keyCode)
+                {
+                    case KeyCode.Home: rail.value = rail.lowValue; break;
+                    case KeyCode.End: rail.value = rail.highValue; break;
+                    case KeyCode.PageUp: rail.value -= height; break;
+                    case KeyCode.PageDown: rail.value += height; break;
+                    default: return;
+                }
+                evt.StopPropagation();
+            }, TrickleDown.TrickleDown);
+        }
+
         void Keys(VisualElement parent, string keys, string what)
         {
             var hint = Area(parent, "key-hint");
@@ -240,9 +270,16 @@ namespace AfterHours
             var footer = Area(stage, "title-footer");
             Type(footer, "单人逃生", "title-edition");
             var hints = Area(footer, "key-hints");
-            Keys(hints, "↑ / ↓", "选择");
-            Keys(hints, "Enter", "确认");
-            Keys(hints, "Esc", "返回");
+            if (subpage is "tickets" or "controls")
+                Keys(hints, "↑ / ↓", "翻阅");
+            else
+            {
+                if (subpage == "settings") Keys(hints, "Tab", "切换");
+                else if (subpage.Length > 0) Keys(hints, "← / →", "选择");
+                else Keys(hints, "↑ / ↓", "选择");
+                Keys(hints, "Enter", "确认");
+            }
+            if (subpage.Length != 0) Keys(hints, "Esc", "返回");
 
             if (subpage == "tickets")
             {
@@ -267,12 +304,12 @@ namespace AfterHours
                 else Open("restart");
             }, "new-night", game.ResumableSave == null);
             Item(menu, "观察者模式", game.EnterObserver, "observe");
-            Item(menu, "选项", () => Open("settings"), "options");
-            Item(menu, "操作", () => Open("controls"), "controls");
+            Item(menu, "设置", () => Open("settings"), "options");
+            Item(menu, "操作说明", () => Open("controls"), "controls");
             Item(menu, "退出", () => Open("quit"), "quit");
             TicketTab(stage,false);
             Stagger(menu, 5);
-            Focus(first ?? fresh);
+            FocusMenu(first ?? fresh);
         }
 
         // Children fade up one after another for a slow, deliberate title reveal.
@@ -289,6 +326,14 @@ namespace AfterHours
 
         internal void OpenPage(string page) => Open(page);
 
+        string returnButton;
+        void FocusMenu(Button first)
+        {
+            var target = returnButton != null ? root.Q<Button>(returnButton) : null;
+            returnButton = null;
+            Focus(target ?? first);
+        }
+
         void Open(string page)
         {
             subpage = page;
@@ -304,6 +349,11 @@ namespace AfterHours
             }
             if (subpage.Length == 0) return false;
             PlayerPrefs.Save();
+            returnButton = subpage switch
+            {
+                "settings" => "options", "controls" => "controls", "tickets" => "ticket-tab",
+                "restart" => "new-night", "leave" => "leave", "quit" => "quit", _ => null
+            };
             subpage = "";
             Draw(game.ScreenState);
             return true;
@@ -325,7 +375,7 @@ namespace AfterHours
             }
             if (subpage.Length == 0) BuildBrief(veil);
             var footer = Area(veil, "menu-footer");
-            Keys(footer, "Esc", subpage.Length == 0 ? "返回游戏" : "返回");
+            Keys(footer, "Esc", subpage.Length == 0 ? "返回游戏" : "返回暂停菜单");
             if (subpage.Length != 0)
             {
                 BuildSubpage(Area(column, "sheet"));
@@ -335,11 +385,18 @@ namespace AfterHours
             var resume = Item(list, "继续游戏", Resume, "resume", true);
             if (game.CanObserveLive) Item(list, "观察奶娃   F8", game.EnterObserver, "observe-live");
             Item(list, "保存进度", game.SaveHere, "save");
-            Item(list, "选项", () => Open("settings"), "options");
-            Item(list, "操作", () => Open("controls"), "controls");
+            Item(list, "设置", () => Open("settings"), "options");
+            Item(list, "操作说明", () => Open("controls"), "controls");
             Item(list, "返回标题", () => Open("leave"), "leave");
             toast = Type(column, "", "menu-notice");
-            Focus(resume);
+            FocusMenu(resume);
+        }
+
+        (string action, string place) CurrentLead(out bool local)
+        {
+            var nearby = BrineInquiry.NearbyLead(game.State, game.Player.Feet, game.Player.Eyes);
+            local = nearby.HasValue;
+            return nearby ?? NightFieldOrders.Current(game.State);
         }
 
         void BuildBrief(VisualElement veil)
@@ -347,7 +404,7 @@ namespace AfterHours
             var state = game.State;
             var brief = Area(veil, "pause-brief");
             Reveal(brief);
-            var lead = NightFieldOrders.Current(state);
+            var lead = CurrentLead(out _);
             Type(brief, state.NightLabel + "　／　值班摘记", "brief-dateline serif");
             Area(brief, "brief-rule");
             Type(brief, lead.place, "brief-place");
@@ -370,17 +427,18 @@ namespace AfterHours
                     primary = BuildSettings(card);
                     break;
                 case "controls":
-                    Type(card, "操作", "sheet-heading serif");
+                    Type(card, "操作说明", "sheet-heading serif");
                     var bindings = new ScrollView(ScrollViewMode.Vertical);
                     bindings.AddToClassList("sheet-scroll");
                     card.Add(bindings);
+                    BindReadingKeys(card, bindings);
                     var grid = Area(bindings.contentContainer, "control-grid");
                     foreach (var (keys, what) in new (string, string)[]
                     {
-                        ("W A S D", "移动"), ("鼠标", "观察"), ("Shift", "按住奔跑"), ("C", "切换蹲行"),
-                        (NightGame.InteractKey.ToString(), "拾取 / 藏身 / 交互 / 翻窗"),
+                        ("W A S D", "移动"), ("鼠标", "转动视角"), ("Shift", "按住奔跑"), ("C", "切换蹲行"),
+                        (NightGame.InteractKey.ToString(), "按提示交互"),
                         (NightGame.TorchKey.ToString(), "开关手电"), ("R", "更换电池"), ("G", "投掷石子"), ("Q", "放下配重"),
-                        ("B", "背包"), ("M", "地图"), ("V", "测绘相机"), ("F5", "保存"), ("F8", "观察奶娃 / 回到角色"), ("Esc", "暂停"), ("Alt + Enter", "切换全屏")
+                        ("B", "背包"), ("M", "地图"), ("V", "测绘相机"), ("F5", "保存进度"), ("F8", "切换观察视角"), ("Esc", "暂停"), ("Alt + Enter", "切换全屏")
                     })
                     {
                         var row = Area(grid, "control-row");
@@ -391,31 +449,31 @@ namespace AfterHours
                     }
                     break;
                 case "restart":
-                    Type(card, "开始新一夜？", "sheet-heading serif");
-                    Type(card, "下一次保存会覆盖本地进度。", "sheet-caption");
+                    Type(card, "从第一夜重新开始？", "sheet-heading serif");
+                    Type(card, "开始后将覆盖当前进度。已收集的票根会保留。", "sheet-caption");
                     break;
                 case "leave":
                     Type(card, "返回标题？", "sheet-heading serif");
-                    Type(card, "下次会从最近一次保存的位置继续。", "sheet-caption");
+                    Type(card, "上次保存后的进度将丢失。", "sheet-caption");
                     break;
                 case "quit":
                     Type(card, "退出游戏？", "sheet-heading serif");
-                    Type(card, "浴场的灯会一直亮到天亮。", "sheet-caption");
                     break;
             }
 
-            var actions = Area(card, "sheet-actions");
-            if (subpage == "restart") primary = Act(actions, "开始", game.NewNight, "sheet-action sheet-action--primary serif", "start-over");
-            if (subpage == "leave") primary = Act(actions, "返回标题", () => game.SetScreen(NightScreen.Title), "sheet-action sheet-action--primary serif", "leave-confirm");
-            if (subpage == "quit") primary = Act(actions, "退出", Quit, "sheet-action sheet-action--primary serif", "quit-confirm");
-            var back = Act(actions, "返回", () => CloseSubpage(), "sheet-action serif", "back");
+            bool confirming = subpage is "restart" or "leave" or "quit";
+            var actions = Area(card, confirming ? "sheet-actions confirmation-actions" : "sheet-actions");
+            if (subpage == "restart") Act(actions, "重新开始", game.NewNight, "sheet-action serif", "start-over");
+            if (subpage == "leave") Act(actions, "返回标题", () => game.SetScreen(NightScreen.Title), "sheet-action serif", "leave-confirm");
+            if (subpage == "quit") Act(actions, "退出", Quit, "sheet-action serif", "quit-confirm");
+            var back = Act(actions, confirming ? "取消" : "返回", () => CloseSubpage(), "sheet-action serif", "back");
             Focus(primary ?? back);
         }
 
         int settingsSection;
         Button BuildSettings(VisualElement card)
         {
-            Type(card, "选项", "sheet-heading serif");
+            Type(card, "设置", "sheet-heading serif");
             var tabs = Area(card, "instrument-tabs");
             var pages = new VisualElement[3];
             var buttons = new Button[3];
@@ -605,7 +663,7 @@ namespace AfterHours
             Legend(legend, "legend-swatch--seen", "已走过");
             Legend(legend, "legend-swatch--unknown", "未探索");
             if (game.State.dispatch.orderHeld)
-                Legend(legend, "legend-swatch--here", "调度点");
+                Legend(legend, "legend-swatch--job", "工单地点");
             var tools = Area(footer, "atlas-tools");
             Act(tools,"看街尾",()=>{ OpenFloor(NightAtlas.Street); fullMap.LocateStreetTail(); },"chip-button","map-street-tail");
             Type(tools, "滚轮缩放　·　按住拖动", "muted");
@@ -614,6 +672,7 @@ namespace AfterHours
             Act(tools, "定位", () => { OpenFloor(game.Atlas.Floor); fullMap.LocatePlayer(); }, "chip-button atlas-control", "map-locate");
             Act(tools, "复位", fullMap.ResetView, "chip-button atlas-control", "map-reset");
             OpenFloor(game.Atlas.Floor);
+            Focus(mapTabs[game.Atlas.Floor]);
         }
 
         void Legend(VisualElement parent, string swatch, string text)
@@ -814,8 +873,8 @@ namespace AfterHours
             repairOption = current.selected;
             repairSlot.Clear();
             var heading = Area(repairSlot, "repair-heading");
-            Type(heading, current.wholeCode!=null ? "封门字轮" : current.title=="堤岸隔离闸" ? "紧急隔离" : "检修", "repair-overline");
-            Type(heading, $"第 {current.row + 1} 步 / 共 {current.answer.Length} 步", "repair-step");
+            Type(heading, current.Heading, "repair-overline");
+            if (current.ShowStep) Type(heading, $"{current.row + 1} / {current.answer.Length}", "repair-step");
             Type(repairSlot, current.title, "repair-title serif");
             Type(repairSlot, current.prompts[current.row], "repair-detail");
             var options = Area(repairSlot, "repair-options");
@@ -827,8 +886,8 @@ namespace AfterHours
             }
             var keys = Area(repairSlot, "repair-keys");
             Keys(keys, "A / D", "切换");
-            Keys(keys, "空格", "确认");
-            Keys(keys, "Esc", "松手");
+            Keys(keys, "空格", current.ConfirmLabel);
+            Keys(keys, "Esc", current.ExitLabel);
         }
 
         string LocationName() => NightAtlas.FloorNames[game.Atlas.Floor] + " · " + game.Atlas.Place;
@@ -863,8 +922,7 @@ namespace AfterHours
             var player = game.Player;
             var state = game.State;
 
-            var localInquiry = BrineInquiry.NearbyLead(state, player.Feet, player.Eyes);
-            var lead = localInquiry ?? NightFieldOrders.Current(state);
+            var lead = CurrentLead(out bool localInquiry);
             if (lead.action != shownObjective || lead.place != location.text)
             {
                 shownObjective = lead.action;
@@ -892,7 +950,7 @@ namespace AfterHours
                 survivorMeter.Set(state.brine.breath*.01f,state.brine.breath<=25);
             }
             objectiveBlock.EnableInClassList("objective--updated", received || now - objectiveSince < 3.2f);
-            Copy(objectiveTag, localInquiry.HasValue ? "堤岸巡检" : received ? "已接单　/　夜班调度" :
+            Copy(objectiveTag, localInquiry ? "堤岸巡检" : received ? "已接单　/　夜班调度" :
                 state.dispatch.orderHeld && !state.detained && !state.beacon && !(state.contacted && state.RescueAccess)
                     ? OrderName(NightFieldOrders.Tracking(state)) : state.NightLabel);
             Visible(equipmentHints, !busy && !game.InPursuit && now - arrival < 13);

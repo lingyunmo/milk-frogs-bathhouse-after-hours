@@ -41,9 +41,7 @@ namespace AfterHours
 
             Vector3 motor=new(-10,-2.57f,18.92f);
             Target(motor,"安装启动件",3.2f,()=>Repair(motor,.48f,()=>{State.motorStage++;State.motorPart=false;}),()=>State.motorStage==0&&State.motorPart);
-            Target(motor,"对准飞轮刻线",0,()=>OpenRepair("飞轮校准",motor,
-                new[]{"Ⅰ","Ⅱ","Ⅲ"},new[]{"油泥下有三个冲印：Ⅱ、Ⅰ、Ⅲ。指针停在第一道缺口前。","咔。一道齿扣住了。冲印还剩 Ⅰ、Ⅲ。","轴里只剩一道空响。最后一个冲印是 Ⅲ。"},
-                new[]{1,0,2},()=>Repair(motor,.30f,()=>State.motorStage++)),()=>State.motorStage==1);
+            Target(motor,"对准飞轮刻线",0,()=>OpenFlywheel(motor,()=>Repair(motor,.30f,()=>State.motorStage++)),()=>State.motorStage==1);
             Target(motor,"点动发电机",4.6f,()=>Repair(motor,1.25f,()=>State.motorStage++,"switch"),()=>State.motorStage==2);
             Vector3 breaker=new(8,-2.45f,3.38f);
             Target(breaker,"给前台和弱电间送电",2.2f,()=>Repair(breaker,.70f,()=>
@@ -59,8 +57,8 @@ namespace AfterHours
             Target(pump,"排空后场积水",3,()=>Repair(pump,1.0f,()=>State.pump=true,"switch"),()=>CanService(FieldOrder.Drain)&&State.power&&State.sinkStage==2&&!State.pump);
 
             Vector3 network=new(12,8.38f,19.47f);
-            Target(network,"检查标签，接好浴场上行线",0,()=>OpenRepair("弱电间接线",network,
-                new[]{"前台","外线","监控"},new[]{"这条粗线穿墙通到街上，旧线套印着「外」。","细线从楼下电话引来，线头还缠着前台的号码签。"},
+            Target(network,"检查标签，接好浴场上行线",0,()=>OpenRepair(RepairActivity.Wire, "弱电间接线",network,
+                new[]{"前台","外线","监控"},new[]{"粗线套着防雨胶皮，穿墙通向街上的电杆。","细线顺着楼板往下走。轻轻一牵，楼下登记台的电话响了半声。"},
                 new[]{1,0},()=>Repair(network,.36f,()=>State.networkStage=1)),()=>CanService(FieldOrder.Radio)&&State.networkStage==0);
             Target(network,"打开路由器，确认链路灯",3.6f,()=>Repair(network,.42f,()=>State.uplink=true,"signal"),()=>CanService(FieldOrder.Radio)&&State.power&&State.networkStage==1&&!State.uplink);
             Vector3 terminal=new(9,1.12f,3.94f);
@@ -97,7 +95,7 @@ namespace AfterHours
 
             Vector3 pole=NightDispatch.StopSign;
             Target(pole,"阅读站牌背面的应急说明",0,()=>Notify("站牌背面的小字：「夜班车凭反光接应板停车。未收到值守回话，请勿翻板。」",7),()=>!State.contacted,2.3f);
-            Target(pole,"校正接应板朝向",0,()=>OpenRepair("旧站牌 · 接应方向",pole,
+            Target(pole,"校正接应板朝向",0,()=>OpenRepair(RepairActivity.Board, "旧站牌 · 接应方向",pole,
                 new[]{"面向水塔","面向浴场","面向下游"},new[]{"底座松了。八七年合影里，反光板正对什么？"},
                 new[]{0},()=>Repair(pole,.44f,()=>State.story.boardAligned=true)),
                 ()=>State.RoadSurveyComplete && !State.story.boardAligned && !State.detained,2.3f);
@@ -126,6 +124,13 @@ namespace AfterHours
             Vault("翻出淋浴间东窗",new Vector3(15.91f,1.34f,19),new Vector3(16.90f,.07f,19),.43f, () => Player.Feet.x < 16);
             Vault("翻进淋浴间",new Vector3(16.09f,1.34f,19),new Vector3(15.01f,.07f,19),.29f, () => Player.Feet.x >= 16);
         }
+
+        void OpenFlywheel(Vector3 at, Action onAligned) => OpenRepair(RepairActivity.Flywheel, "飞轮校准", at,
+            new[]{"Ⅰ","Ⅱ","Ⅲ"}, new[]{
+                "盘缘的刻线从小到大。起动时指针应贴住一道油痕，两旁各留一格。",
+                "第一齿扣住了。弹簧把指针往小号端推了一格。",
+                "只剩最后一道齿还没咬上。前两道刻线的油泥都蹭掉了。"
+            }, new[]{1,0,2}, onAligned);
 
         void Vault(string label, Vector3 from, Vector3 to, float sound, Func<bool> available = null)
         {
