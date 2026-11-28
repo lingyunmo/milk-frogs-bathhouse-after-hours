@@ -10,6 +10,12 @@ namespace AfterHours
         internal readonly struct LockSpec
         {
             internal readonly KeySlot Slot;
+            internal NightItemId InventoryId => Slot switch
+            {
+                KeySlot.Linen => NightItemId.LinenKey,
+                KeySlot.Staff => NightItemId.StaffKey,
+                _ => NightItemId.UplinkKey
+            };
             internal readonly string Room, KeyId, KeyName, Hint, UnlockId;
             internal readonly float Floor, Yaw;
             internal readonly Vector3 Position;
@@ -136,7 +142,7 @@ namespace AfterHours
                 var center = door.Position + rotation * new Vector3(.44f, .97f, side * .062f);
                 var plate = Box("锁孔铜片", center, new Vector3(.063f, .082f, .015f), brass);
                 plate.transform.rotation = rotation;
-                plate.transform.SetParent(door.Leaf.transform, true);
+                plate.transform.SetParent(door.Panel.transform, true);
                 plate.GetComponent<Collider>().enabled = false;
                 var keyhole = Box("锁孔", center + rotation * new Vector3(0, 0, side * .010f),
                     new Vector3(.013f, .025f, .008f), steel);
@@ -146,18 +152,19 @@ namespace AfterHours
             }
 
             bool Locked() => !NightDetention.Locks(door.Name, game.State) && game.KeyDoorLocked(door);
-            game.Target(target, "用" + spec.KeyName + "开门", 0, () => game.ToggleDoor(door),
-                () => Locked() && game.HasDoorKey(door) && !game.CanUseDoorLatch(door));
+            var unlock = game.Target(target, "用" + spec.KeyName + "开门", 0, () => game.ToggleDoor(door),
+                () => Locked() && game.HasDoorKey(door) && !game.CanUseDoorLatch(door), motion: NightHandAction.Unlock, item: spec.InventoryId);
+            unlock.HandPoint = door.Position + rotation * new Vector3(.44f, .97f, 0) - door.Inward * .072f;
             game.Target(target, "拉开内闩", 0, () => game.ToggleDoor(door),
-                () => Locked() && game.CanUseDoorLatch(door));
+                () => Locked() && game.CanUseDoorLatch(door), motion: NightHandAction.Push);
             game.Target(target, "查看门锁 · " + door.Name, 0, () => game.ToggleDoor(door),
-                () => Locked() && !game.HasDoorKey(door) && !game.CanUseDoorLatch(door));
+                () => Locked() && !game.HasDoorKey(door) && !game.CanUseDoorLatch(door), motion: NightHandAction.Touch);
         }
 
         void DressRoomKey(NightKeyDoors.LockSpec spec)
         {
             game.Target(spec.Position + Vector3.up * .045f, "拿起" + spec.KeyName, 0, () => game.TakeDoorKey(spec),
-                () => NightShiftTrail.KeyAvailable(game.State, spec.KeyId) && !game.State.collected.Contains(spec.KeyId), 1.85f);
+                () => NightShiftTrail.KeyAvailable(game.State, spec.KeyId) && !game.State.collected.Contains(spec.KeyId), 1.85f, motion: NightHandAction.Take, item: spec.InventoryId);
 
             var key = MakeRoomKey(spec.KeyName,spec.Position,Quaternion.Euler(0,spec.Yaw,0));
             pickups.Add((spec.KeyId,key));

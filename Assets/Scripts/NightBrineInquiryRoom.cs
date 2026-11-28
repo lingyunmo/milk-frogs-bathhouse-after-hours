@@ -5,7 +5,7 @@ namespace AfterHours
 {
     internal sealed partial class NightWorld
     {
-        Transform monitorDoor;
+        NightBrineDoorMotion monitorHinge;
         NightBrineMonitor monitorFilm;
         GameObject monitorKey;
         NightBrineMonitorDeck monitorDeck;
@@ -14,11 +14,17 @@ namespace AfterHours
         {
             var hut = StreetRoomShell(("防疫监测哨", BrineInquiry.Room), 177, 176.6f, false, paint, terrazzo);
             Box("封死的旧检修孔", new(176.6f, 1.18f, -1.5f), new(1.98f, 2.38f, .24f), paint, hut);
-            monitorDoor = Group("防疫门铰", hut, new(176.04f, 0, -8.5f));
+            var monitorDoor = Group("防疫门铰", hut, new(176.04f, 0, -8.5f));
             var leaf = Box("重型防疫门", new(177, 1.17f, -8.51f), new(1.91f, 2.34f, .13f), paintedIron, monitorDoor);
             leaf.layer = FloorRoutes.DoorLayer;
             Surface(leaf, paintedIron, .82f);
-            Decor("旧门拉手", new(177.76f, 1.17f, -8.64f), new(.18f, .035f, .105f), brass, monitorDoor);
+            monitorHinge = monitorDoor.gameObject.AddComponent<NightBrineDoorMotion>();
+            monitorHinge.Mount(game, Vector3.zero, -91f);
+            Decor("旧门拉手", new(177.76f, 1.30f, -8.64f), new(.18f, .035f, .105f), brass, monitorDoor);
+            // The key stays in the jamb's release box while the spring hinge swings the door away.
+            Decor("门框弹簧锁座", new(177.93f, 1.075f, -8.59f), new(.50f,.17f,.13f), paintedIron, hut);
+            Decor("门锁铜面", BrineInquiry.Keyway + Vector3.forward * .008f, new(.071f,.096f,.014f), brass, hut);
+            Decor("钥匙槽", BrineInquiry.Keyway, new(.012f,.030f,.009f), steel, hut);
             Decor("铭牌槽", new(177, 1.59f, -8.59f), new(.55f, .17f, .035f), brass, monitorDoor);
             EnamelFace(hut, "生物危害警示搪瓷牌", "Surfaces/BrineIsolationPlaque", new(179.37f, 1.85f, -8.625f), new(1.02f, 1.02f));
             EnamelFace(hut, "电离辐射警示搪瓷牌", "Surfaces/BrineRadiationPlaque", new(180.52f, 1.85f, -8.625f), new(1.02f, 1.02f));
@@ -109,7 +115,7 @@ namespace AfterHours
         void RefreshBrineInquiry(BrineRun run)
         {
             bool open = run.inquiry >= BrineInquiryStep.Open;
-            monitorDoor.localRotation = Quaternion.Euler(0, open ? -91 : 0, 0);
+            monitorHinge.Restore(run, open);
             monitorKey.SetActive(run.inquiry == BrineInquiryStep.Sealed);
             monitorDeck.Restore(run.inquiry);
             monitorFilm.SetRecord(run.inquiry);

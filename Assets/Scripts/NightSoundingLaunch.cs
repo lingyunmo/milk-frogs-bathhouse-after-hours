@@ -46,7 +46,7 @@ namespace AfterHours
                 CloseDispatch();
                 Piloting=true;
                 soundscape.Play(SoundingReach.Console,"switch",.44f);
-            },()=>WorkingOn(FieldOrder.Survey) && State.survey.camera && State.survey.soundings<3);
+            },()=>WorkingOn(FieldOrder.Survey) && State.survey.camera && State.survey.soundings<3, motion: NightHandAction.Turn);
         }
 
         internal void SteerLaunch(float rudder, bool throttle, bool lowerLead, float dt)

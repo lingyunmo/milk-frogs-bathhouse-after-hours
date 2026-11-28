@@ -8,6 +8,8 @@ namespace AfterHours
         internal static readonly Vector3 CameraDesk = new(196, .98f, 19.8f);
         internal static readonly Vector3 Trays = new(249, .98f, 13.2f);
         internal static readonly Vector3 ContactPrinter = new(254, 1.02f, 18.8f);
+        internal static readonly Vector3 SpliceDesk = new(295, .96f, -4.83f);
+        internal static readonly Vector3 WeirDesk = new(316, 1f, 24.5f);
         // All measurements face south. The two survey pins must be visible in the same exposure.
         internal static readonly (string Name, Vector3 Center)[] Plates =
         {
@@ -89,23 +91,23 @@ namespace AfterHours
                 Emit(RiverSurvey.CameraDesk, .22f, "tool");
                 Notify("V 举起相机。退几步，让一对标钉都进框，再按 F。", 5);
                 SaveProgress();
-            }, () => WorkingOn(FieldOrder.Survey) && !State.survey.camera);
+            }, () => WorkingOn(FieldOrder.Survey) && !State.survey.camera, motion: NightHandAction.Take);
             Target(RiverSurvey.Trays, "冲洗水尺底片", .45f, () =>
             {
                 CloseDispatch();
                 Processing = true;
-            }, () => WorkingOn(FieldOrder.Survey) && State.survey.CanPrint);
+            }, () => WorkingOn(FieldOrder.Survey) && State.survey.CanPrint, motion: NightHandAction.Place);
             Target(RiverSurvey.Trays, "查看水尺照片", 0, () => OpenSurveyAlbum(false),
-                () => State.survey.printed && !State.detained);
+                () => State.survey.printed && !State.detained, motion: NightHandAction.Read);
             Target(RiverSurvey.ContactPrinter, "查看翻拍委托", 0, () =>
                 Notify("「谁还记得八七年的水？后巷洗衣店、照相馆、守闸宿舍各留了两颗钉。照原位各拍一张，我替你把合影印出来。」", 8),
-                () => WorkingOn(FieldOrder.Archive) && State.survey.camera && !State.survey.CanRestore && !State.survey.archive);
-            Target(new Vector3(295,1.0f,-4.83f),"拼接旧底片",.45f,() =>
+                () => WorkingOn(FieldOrder.Archive) && State.survey.camera && !State.survey.CanRestore && !State.survey.archive, motion: NightHandAction.Read);
+            Target(RiverSurvey.SpliceDesk,"拼接旧底片",.45f,() =>
             {
                 CloseDispatch();
                 RightStrip=false;
                 Splicing=true;
-            },()=>WorkingOn(FieldOrder.Archive) && State.survey.HasSites && !State.survey.spliced && !State.detained);
+            },()=>WorkingOn(FieldOrder.Archive) && State.survey.HasSites && !State.survey.spliced && !State.detained, motion: NightHandAction.Place);
             Target(RiverSurvey.ContactPrinter, "印出夜班合影", 1.1f, () =>
             {
                 State.survey.archive = true;
@@ -113,17 +115,17 @@ namespace AfterHours
                 SaveProgress();
                 Notify("夜班合影已归档　·　领取备用电池 × 2");
                 OpenSurveyAlbum(true);
-            }, () => WorkingOn(FieldOrder.Archive) && State.survey.CanRestore && !State.detained);
+            }, () => WorkingOn(FieldOrder.Archive) && State.survey.CanRestore && !State.detained, motion: NightHandAction.Place);
             Target(RiverSurvey.ContactPrinter, "重看夜班合影", 0, () => OpenSurveyAlbum(true),
-                () => NightShiftTrail.CanReadArchive(State) && !State.detained);
-            Target(new Vector3(316, 1f, 24.5f), "接管分洪闸台", .6f, () =>
+                () => NightShiftTrail.CanReadArchive(State) && !State.detained, motion: NightHandAction.Read);
+            Target(RiverSurvey.WeirDesk, "接管分洪闸台", .6f, () =>
             {
                 CloseDispatch();
                 if (State.survey.head == 0) State.survey.head = UnityEngine.Random.Range(3,7);
                 Sluicing = true;
                 SaveProgress();
-            }, () => State.survey.ReportReady && !State.dispatch.orderHeld && !State.detained && !State.survey.balanced);
-            Target(new Vector3(316, 1f, 24.5f), "试鸣堤外警铃", .55f, () =>
+            }, () => State.survey.ReportReady && !State.dispatch.orderHeld && !State.detained && !State.survey.balanced, motion: NightHandAction.Turn);
+            Target(RiverSurvey.WeirDesk, "试鸣堤外警铃", .55f, () =>
             {
                 var bell = new Vector3(274, 1.5f, -5);
                 Emit(bell, 1.2f, "signal");
@@ -131,7 +133,7 @@ namespace AfterHours
                 State.survey.bellReadyAt = State.dispatch.playSeconds + 48;
                 SaveProgress();
                 Notify("堤外的警铃响了。");
-            }, () => !State.detained && State.survey.balanced && State.dispatch.playSeconds >= State.survey.bellReadyAt);
+            }, () => !State.detained && State.survey.balanced && State.dispatch.playSeconds >= State.survey.bellReadyAt, motion: NightHandAction.Touch);
         }
 
         void OpenSurveyAlbum(bool archive)
@@ -160,7 +162,9 @@ namespace AfterHours
             {
                 State.survey.weirs ^= 1 << SelectedGate;
                 SteadyFlow = 0;
-                Emit(new Vector3(316,1,24.5f), Flow > State.survey.head ? 1f : .44f, "tool");
+                var dial = RiverSurvey.WeirDesk + new Vector3((SelectedGate - 1) * .15f, 0, -.15f);
+                Player.PlayHandBeat(NightHandAction.Turn, dial);
+                Emit(RiverSurvey.WeirDesk, Flow > State.survey.head ? 1f : .44f, "tool");
                 SaveProgress();
             }
             SteadyFlow = Flow == State.survey.head ? Mathf.Clamp01(SteadyFlow + dt / 4f) : 0;
@@ -194,11 +198,20 @@ namespace AfterHours
             if(side!=0) RightStrip=side>0;
             if(nudge!=0)
             {
-                if(RightStrip) film.rightStrip=Mathf.Clamp(film.rightStrip+nudge,-4,4);
-                else film.leftStrip=Mathf.Clamp(film.leftStrip+nudge,-4,4);
-                soundscape.Play(Player.Feet,"paper",.26f);
+                int offset = RightStrip ? film.rightStrip : film.leftStrip;
+                int next = Mathf.Clamp(offset + nudge, -4, 4);
+                if (next != offset)
+                {
+                    if (RightStrip) film.rightStrip = next;
+                    else film.leftStrip = next;
+                    var edge = RiverSurvey.SpliceDesk + Vector3.right * (RightStrip ? .20f : -.20f);
+                    if (!press) Player.PlayHandBeat(NightHandAction.Touch, edge);
+                    soundscape.Play(edge, "paper", .26f);
+                }
             }
             if(!press) return;
+            Player.PlayHandBeat(NightHandAction.Push, RiverSurvey.SpliceDesk);
+            soundscape.Play(RiverSurvey.SpliceDesk, "tool", .30f);
             if(film.leftStrip!=0 || film.rightStrip!=0) { Notify("两边水线还没对齐。"); return; }
             film.spliced=true;
             CloseDispatch();
@@ -299,6 +312,7 @@ namespace AfterHours
             // Rock the tray until the emulsion takes. Each successive sheet develops a little faster.
             Density = Mathf.Clamp01(darkroomAge / (7.5f - State.survey.sheets * .85f));
             if (!lift && Density < 1) return;
+            if (lift) Player.PlayHandBeat(NightHandAction.Take, RiverSurvey.Trays + Vector3.left * .70f);
             bool clear = Density >= .64f && Density <= .90f;
             Density = darkroomAge = 0;
             Emit(RiverSurvey.Trays, clear ? .34f : .95f, clear ? "tool" : "signal");

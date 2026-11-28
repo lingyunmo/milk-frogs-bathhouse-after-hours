@@ -30,7 +30,7 @@ namespace AfterHours
                     Vector3 p = door.Position;
                     if (Mathf.Abs(p.y - y) > .04f || Mathf.Abs(door.Inward.x) > .50f) continue;
                     bool fireDoor = door.Fire;
-                    float width = door.Leaf.transform.lossyScale.x;
+                    float width = door.Panel.transform.lossyScale.x;
                     float jamb = width * .5f + .029f;
                     foreach (float side in new[] { -1f, 1f })
                     {
@@ -43,7 +43,7 @@ namespace AfterHours
                     ironwork.Box(p + new Vector3(0, .008f, 0), new Vector3(width + .13f, .016f, .245f));
 
                     var latch = new DetailMesh(.43f);
-                    foreach (Transform child in door.Leaf.transform)
+                    foreach (Transform child in door.Panel.transform)
                         if (child.name == "门把") child.GetComponent<Renderer>().enabled = false;
                     foreach (float side in new[] { -1f, 1f })
                     {
@@ -57,7 +57,7 @@ namespace AfterHours
                             latch.Pipe(p + new Vector3(-.69f, 1.04f, .09f * side),
                                 p + new Vector3(.37f, 1.04f, .09f * side), .023f, 10);
                     }
-                    latch.Place(door.Leaf.transform, "铰接门把与锁板", handleMetal);
+                    latch.Place(door.Panel.transform, "铰接门把与锁板", handleMetal);
                 }
 
                 if (floor == -1)

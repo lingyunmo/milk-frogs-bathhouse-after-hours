@@ -4,7 +4,8 @@ namespace AfterHours
 {
     internal sealed partial class NightWorld
     {
-        GameObject sampleBox, coldDoor, floodGate;
+        GameObject sampleBox, seatedSample, floodGate;
+        NightBrineDoorMotion coldShutter;
         readonly TextMesh[] brineMarks=new TextMesh[4];
         readonly GameObject[] wheelAlarms = new GameObject[2];
         int litWheel=-1, etchedWheel=-1;
@@ -25,7 +26,7 @@ namespace AfterHours
                 brineMarks[i]=WallSign(BrineRoute.Rubbing(i,0),BrineRoute.Marks[i].Point,0,new(1.60f,.37f),.14f);
             var room=StreetRoomShell(("冷样保管间",BrineRoute.Room),268,271,false,brick,tiles);
             Box("砌封的旧后门",new(271,1.2f,18),new(1.98f,2.42f,.23f),brick,room);
-            coldDoor=Box("保温闸门",new(268,1.17f,10),new(1.96f,2.36f,.16f),paintedIron,room);
+            BuildColdShutter(room);
             WallSign("旧线　井 → 河",BrineRoute.Dial,0,new(1.20f,.33f),.13f);
             StreetRoomProp(room,"metal_office_desk","取样台",new(270,.025f,15.4f),new(2.4f,.82f,1),0);
             StreetRoomProp(room,"worn_metal_rack","封存架",new(264.4f,.03f,15.6f),new(2.8f,1.85f,.54f),90);
@@ -34,19 +35,22 @@ namespace AfterHours
             StreetRoomProp(room,"tool_cart","值守推车",new(272.7f,.025f,13.6f),new(.95f,.84f,.60f),12);
             StreetRoomLight(room,new(269.6f,2.65f,15.9f),new(.05f,-1,-.2f),new(.54f,.86f,.84f),2.5f);
             WallSign("试验核聚变样芯　／　封存",new(270,1.76f,17.81f),0,new(2.18f,.36f),.14f);
-            var caseRoot=new GameObject("交运匣与样芯").transform;
-            caseRoot.SetParent(room,false); sampleBox=caseRoot.gameObject;
-            Box("封存匣",BrineRoute.Sample-Vector3.up*.085f,new(.55f,.16f,.33f),paintedIron,caseRoot);
-            Box("带齿铜封",BrineRoute.Sample+Vector3.up*.01f,new(.13f,.034f,.36f),brass,caseRoot);
-            var glow=Material(new Color(.36f,.78f,.73f));
-            glow.EnableKeyword("_EMISSION"); glow.SetColor("_EmissionColor",new Color(.17f,.77f,.63f)*1.6f);
-            Box("样芯观察窗",BrineRoute.Sample+new Vector3(-.15f,.009f,0),new(.10f,.035f,.20f),glow,caseRoot);
+            var caseRoot = NightFieldGear.CreateCase(room);
+            caseRoot.name = "交运匣与样芯";
+            caseRoot.position = BrineRoute.Sample - Vector3.up * .085f;
+            caseRoot.localScale = Vector3.one * 2f;
+            sampleBox = caseRoot.gameObject;
 
             var yard=new GameObject("堤岸隔离闸").transform;
             yard.SetParent(root,false);
             DressBackwashDrain(yard);
             StreetRoomSurface(yard,"值守台",new(273,.48f,-30.5f),new(.9f,.96f,.86f),steel,1.1f);
             Box("封样座",BrineRoute.Socket,new(.49f,.10f,.41f),brass,yard);
+            seatedSample = NightFieldGear.CreateCase(yard).gameObject;
+            seatedSample.transform.localScale = caseRoot.localScale;
+            seatedSample.name = "接入底座的交运匣";
+            seatedSample.transform.position = BrineRoute.Socket + Vector3.up * .145f;
+            seatedSample.SetActive(false);
             WallSign("隔离闸　／　东廊 →",new(274,1.85f,-34.25f),180,new(2.05f,.36f),.15f);
             Box("搪瓷路标柱",new(274,.90f,-34.32f),new(.12f,1.85f,.12f),paintedIron,yard);
             for(int i=0;i<3;i++)
@@ -122,14 +126,37 @@ namespace AfterHours
             WallSign("出口",new(305.79f,2.49f,-31),90,new(.66f,.23f),.13f);
         }
 
+        void BuildColdShutter(Transform room)
+        {
+            var door = Group("保温闸滑架", room, new(268, 0, 9.76f));
+            var leaf = Box("保温闸门", new(268, 1.17f, 9.76f), new(1.96f, 2.30f, .14f), paintedIron, door);
+            Surface(leaf, paintedIron, .87f);
+            foreach (float y in new[] { .32f, 1.91f })
+                Decor("保温门加强筋", new(268, y, 9.676f), new(1.78f, .049f, .048f), steel, door);
+            foreach (float y in new[] { .97f, 1.30f })
+                Decor("推拉把手座", new(268.66f, y, 9.63f), new(.075f, .055f, .15f), steel, door);
+            Decor("推拉把手", new(268.66f, 1.135f, 9.557f), new(.045f, .385f, .048f), brass, door);
+
+            // The left bay stands off the masonry. The handle, ribs and door all travel behind its face.
+            var cover = Box("保温闸收门仓", new(265.83f, 1.18f, 9.435f), new(2.25f, 2.34f, .09f), paintedIron, room);
+            Surface(cover, paintedIron, .95f);
+            Decor("收门仓封边", new(264.68f, 1.18f, 9.67f), new(.07f, 2.36f, .54f), steel, room);
+            Decor("收门仓仓顶", new(265.82f, 2.37f, 9.67f), new(2.30f, .06f, .54f), steel, room);
+            Decor("上承重滑轨", new(266.90f, 2.365f, 9.76f), new(4.46f, .081f, .14f), steel, room);
+            Decor("关位止动块", new(269.10f, 2.29f, 9.76f), new(.055f, .15f, .18f), brass, room);
+            coldShutter = door.gameObject.AddComponent<NightBrineDoorMotion>();
+            coldShutter.Mount(game, Vector3.left * 2.16f, 0f);
+        }
+
         void RefreshBrineStation(BrineRun run)
         {
             RefreshBrineInquiry(run);
             var emerging=run.echoes.Find(e=>e.fromGrate && e.emergence<1.4f);
             TipBackwashGrate(emerging!=null ? emerging.emergence : run.Committed && !run.arming && (run.released>0 || run.wave>0) ? 2f : -1f);
             ShowBrineFeed(run);
-            coldDoor.SetActive(run.stage==BrineStage.Quiet);
-            sampleBox.SetActive(run.stage<=BrineStage.Unsealed);
+            coldShutter.Restore(run, run.stage != BrineStage.Quiet);
+            sampleBox.SetActive(run.stage<=BrineStage.Unsealed && !game.HoldingModel(sampleBox));
+            seatedSample.SetActive(run.Committed);
             PoseEastGallery(run.gateReleased || run.stage==BrineStage.Clear ? 1 : run.gateLift,
                 run.eastSupply || run.stage is BrineStage.Defence or BrineStage.Flight or BrineStage.Clear);
             if(etchedWheel==run.wheel) return;

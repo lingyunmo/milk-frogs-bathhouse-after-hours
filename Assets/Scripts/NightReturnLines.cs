@@ -28,7 +28,7 @@ namespace AfterHours
                 int tap=i;
                 Target(NightReturnLines.Taps[i] + NightReturnLines.Face(i)*.17f,
                     NightReturnLines.Label(i),1.4f,()=>CloseReturnTap(tap),
-                    ()=>CanService(FieldOrder.Drain) && (State.dispatch.sealedLines & (1 << (tap/2))) == 0);
+                    ()=>CanService(FieldOrder.Drain) && (State.dispatch.sealedLines & (1 << (tap/2))) == 0, motion: NightHandAction.Turn);
             }
         }
 

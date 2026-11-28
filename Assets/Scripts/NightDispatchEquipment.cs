@@ -68,7 +68,7 @@ namespace AfterHours
                 stationLenses[i].color = bulb;
                 stationLenses[i].SetColor("_EmissionColor", bulb * (job.accepted ? 1.7f : .22f));
             }
-            haulCase.SetActive(!job.carrying);
+            haulCase.SetActive(!job.carrying && !game.HoldingModel(haulCase));
             haulCase.transform.position = job.delivered ? NightDispatch.Barrier + new Vector3(.64f,0,.12f) : job.loadFeet;
             SetBarrierLift(job.teeth);
         }

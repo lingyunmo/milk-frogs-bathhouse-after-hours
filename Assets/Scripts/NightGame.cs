@@ -138,6 +138,7 @@ namespace AfterHours
             guideFeedLook=false;
             State = save ?? new NightState { shiftEdition = 1, brine = new BrineRun { wheel = UnityEngine.Random.Range(0,4) } };
             CloseDispatch();
+            ResetHandWork();
             radioCallIn = 0;
             foreach (var stone in stones) Destroy(stone.Object);
             stones.Clear();
@@ -226,12 +227,13 @@ namespace AfterHours
             }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (WorkingDispatch || Framing) CloseDispatch();
+                if (HandlingItem) CancelPlacement();
+                else if (WorkingDispatch || Framing) CloseDispatch();
                 else if (panel != null) panel = null;
                 else SetScreen(NightScreen.Pause);
                 return;
             }
-            if (panel == null && !WorkingDispatch)
+            if (panel == null && !WorkingDispatch && !HandlingItem)
             {
                 if (Input.GetKeyDown(KeyCode.F8) && CanObserveLive) { EnterObserver(); return; }
                 if (Input.GetKeyDown(KeyCode.M))
@@ -258,9 +260,14 @@ namespace AfterHours
             }
             if ((pauseTime -= dt) > 0) return;
 
-            if (Input.GetKeyDown(KeyCode.Q) && State.dispatch.carrying && panel==null && !WorkingDispatch) SetLoadDown();
+            if (Input.GetKeyDown(KeyCode.Q) && State.dispatch.carrying && panel==null && !WorkingDispatch && !HandlingItem) SetLoadDown();
             State.dispatch.playSeconds += dt;
-            if (WorkingDispatch)
+            if (HandlingItem)
+            {
+                Player.AdvanceTorch(this, dt);
+                AdvancePlacement(dt);
+            }
+            else if (WorkingDispatch)
             {
                 Player.AdvanceTorch(this, dt);
                 TickDispatchWork(dt);
@@ -281,7 +288,7 @@ namespace AfterHours
                 if (ScreenState != NightScreen.Play) return;
                 TickWorld(dt);
             }
-            if (panel != null || WorkingDispatch) return;
+            if (panel != null || WorkingDispatch || HandlingItem) return;
             if (State.brine.Live || State.brine.arming)
             {
                 if (Input.GetKeyDown(KeyCode.F5)) SaveHere();
@@ -297,8 +304,8 @@ namespace AfterHours
             if (Input.GetKeyDown(KeyCode.V)) ToggleFinder();
             if (Framing)
             {
-                focus = held = null;
-                holdTime = 0;
+                CancelContact();
+                focus = null;
                 AimSurvey();
                 if (Input.GetKeyDown(InteractKey)) ExposeSurvey();
                 return;
@@ -315,7 +322,11 @@ namespace AfterHours
                 Watch.Close();
                 Watch = null;
             }
-            if (screen != NightScreen.Play) CloseDispatch();
+            if (screen != NightScreen.Play)
+            {
+                CloseDispatch();
+                ResetHandWork();
+            }
             LeaveFalloutShot();
             ScreenState = screen;
             bool nuclearEnding = screen is (NightScreen.Escaped or NightScreen.Caught)
@@ -492,6 +503,7 @@ namespace AfterHours
         {
             if(State.stones<=0){Notify("身上没有石子");return;}
             State.stones--;
+            Player.PlayHandBeat(NightHandAction.Push, Player.Eyes.position + Player.Eyes.forward, NightItemId.Stone);
             var stone=GameObject.CreatePrimitive(PrimitiveType.Sphere);
             stone.transform.position=Player.Eyes.position+Player.Eyes.forward*.45f;
             stone.transform.localScale=Vector3.one*.10f;
@@ -501,9 +513,10 @@ namespace AfterHours
             stones.Add(new ThrownStone{Object=stone,TTL=5});
         }
 
-        internal NightTarget Target(Vector3 position,string label,float seconds,Action action,Func<bool> available=null,float radius=2.15f)
+        internal NightTarget Target(Vector3 position,string label,float seconds,Action action,Func<bool> available=null,float radius=2.15f,
+            NightHandAction motion=NightHandAction.Touch, NightItemId? item=null)
         {
-            var target = new NightTarget{Position=position,Label=label,Hold=seconds,Use=action,Available=available,Radius=radius};
+            var target = new NightTarget{Position=position,Label=label,Hold=seconds,Use=action,Available=available,Radius=radius,Motion=motion,Item=item};
             targets.Add(target);
             return target;
         }
@@ -537,20 +550,97 @@ namespace AfterHours
                 focus=target;
                 best=value;
             }
-            if(focus!=held || !Input.GetKey(InteractKey))
-            {
-                holdTime=0;
-                held=null;
-            }
-            if(focus!=null&&Input.GetKeyDown(InteractKey))held=focus;
-            if(held==null)return;
-            holdTime+=dt;
-            if(holdTime<held.Hold)return;
-            var chosen=held;
-            held=null;
-            chosen.Use();
-            holdTime=0;
+            AdvanceContact(focus, Input.GetKeyDown(InteractKey), Input.GetKey(InteractKey), dt);
+        }
+
+        GameObject liftedModel;
+        internal bool HoldingModel(GameObject model) => model && liftedModel == model;
+        Action placed;
+        float placementTime, placementDuration;
+        internal bool HandlingItem => placed != null;
+        internal bool TouchingTarget => held != null;
+
+        void BeginPlacement(NightHandAction motion, NightItemId item, Vector3 at, float seconds, Action onContact)
+        {
+            CancelContact();
             focus = null;
+            placed = onContact;
+            placementTime = 0;
+            placementDuration = seconds;
+            Player.BeginHandAction(motion, at, item);
+        }
+
+        void AdvancePlacement(float dt)
+        {
+            if (placed == null) return;
+            placementTime += dt;
+            Player.PoseHandAction(Mathf.Clamp01(placementTime / placementDuration));
+            if (placementTime < placementDuration) return;
+            var apply = placed;
+            placed = null;
+            Player.FinishHandAction();
+            apply();
+        }
+
+        void CancelPlacement()
+        {
+            placed = null;
+            Player.CancelHandAction();
+        }
+
+        void ResetHandWork()
+        {
+            placed = null;
+            CancelContact();
+            Player.ClearHandAction();
+        }
+
+        void CancelContact()
+        {
+            if (held != null) Player.CancelHandAction();
+            if (liftedModel) liftedModel.SetActive(true);
+            liftedModel = null;
+            held = null;
+            holdTime = 0f;
+        }
+
+        // Taps finish on contact. Work that explicitly asks for a hold also requires F to stay down.
+        void AdvanceContact(NightTarget target, bool pressed, bool down, float dt)
+        {
+            if (held != target || (held != null && held.Hold > 0 && !down)) CancelContact();
+            if (target != null && pressed && held == null)
+            {
+                if (target.Immediate)
+                {
+                    target.Use();
+                    focus = null;
+                    return;
+                }
+                held = target;
+                Player.BeginHandAction(target.Motion, target.HandPoint ?? target.Position, target.Item);
+            }
+            if (held == null) return;
+            float duration = held.Hold > 0 ? held.Hold : held.Motion switch
+            {
+                NightHandAction.Unlock => .72f,
+                NightHandAction.Take or NightHandAction.Place or NightHandAction.Insert => .40f,
+                _ => .24f
+            };
+            holdTime += dt;
+            float progress = Mathf.Clamp01(holdTime / duration);
+            if (!liftedModel && held.Motion == NightHandAction.Haul && progress > NightTarget.LiftGrip)
+            {
+                liftedModel = world.HeavyPickup(held.Item);
+                if (liftedModel) liftedModel.SetActive(false);
+            }
+            Player.PoseHandAction(progress);
+            if (holdTime < duration) return;
+            liftedModel = null;
+            var action = held.Use;
+            Player.FinishHandAction();
+            held = focus = null;
+            holdTime = 0f;
+            action();
         }
 
         internal void ToggleDoor(NightWorld.Door door)
@@ -579,7 +669,7 @@ namespace AfterHours
                     door.Fire && position.z < door.Position.z) continue;
                 if(door.Fire)State.firstFireDoor=true;
                 else State.openDoors.Add(door.Name);
-                door.Leaf.SetActive(false);
+                door.SetOpen(true);
                 soundscape.Play(door.Position,"tool",.7f);
             }
         }

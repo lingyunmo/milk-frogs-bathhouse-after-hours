@@ -86,13 +86,7 @@ namespace AfterHours
                 foreach (var key in NightKeyDoors.Locks)
                 {
                     if (!State.collected.Contains(key.KeyId) || (key.Slot == NightKeyDoors.KeySlot.Linen && State.story.exchanged)) continue;
-                    var itemId = key.Slot switch
-                    {
-                        NightKeyDoors.KeySlot.Linen => NightItemId.LinenKey,
-                        NightKeyDoors.KeySlot.Staff => NightItemId.StaffKey,
-                        _ => NightItemId.UplinkKey
-                    };
-                    yield return new NightInventoryItem(itemId, key.KeyName, "钥匙",
+                    yield return new NightInventoryItem(key.InventoryId, key.KeyName, "钥匙",
                         key.Slot switch
                         {
                             NightKeyDoors.KeySlot.Linen => "开二楼毛巾库。钥匙圈上系着一截白毛巾。",
@@ -162,11 +156,16 @@ namespace AfterHours
                 Notify(reason);
                 return false;
             }
-            State.charge = NightState.FullTorchCharge;
-            State.cells--;
-            Player.SetTorch(false);
-            PlayHandheld("pickup", .38f);
-            Notify("尾盖拧紧了。");
+            if (HandlingItem) return false;
+            var socket = Player.Eyes.TransformPoint(new Vector3(.14f, -.18f, .46f));
+            BeginPlacement(NightHandAction.Insert, NightItemId.Battery, socket, .65f, () =>
+            {
+                State.charge = NightState.FullTorchCharge;
+                State.cells--;
+                Player.SetTorch(false);
+                PlayHandheld("pickup", .38f);
+                Notify("尾盖拧紧了。");
+            });
             return true;
         }
 

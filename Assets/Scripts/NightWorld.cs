@@ -9,16 +9,93 @@ namespace AfterHours
         internal sealed class Door
         {
             internal string Name;
+            // Leaf is the closed passage collider. The dressed panel stays visible on its hinge.
             internal GameObject Leaf;
+            internal readonly GameObject Panel;
+            readonly Transform hinge;
+            readonly Quaternion shutRotation;
+            readonly float swing;
+            readonly Collider panelCollider;
+            readonly NightGame game;
+            internal NightTarget UseTarget;
+            Vector3 grip;
+            Coroutine movement;
+            float progress;
             internal Vector3 Position, Inward;
             internal bool Fire;
             internal NightKeyDoors.LockSpec? Key;
+
+            internal Door(NightGame game, GameObject panel, GameObject passage, Transform hinge, float swing)
+            {
+                this.game = game;
+                Panel = panel;
+                Leaf = passage;
+                this.hinge = hinge;
+                this.swing = swing;
+                shutRotation = hinge.localRotation;
+                panelCollider = panel.GetComponent<Collider>();
+                panelCollider.enabled = false;
+            }
+
+            internal void BindHandle(NightTarget target, Vector3 handle)
+            {
+                UseTarget = target;
+                grip = hinge.InverseTransformPoint(handle);
+                UseTarget.HandPoint = handle;
+            }
+
+            internal void SetOpen(bool open, bool snap = false)
+            {
+                if (!snap && open == !Leaf.activeSelf) return;
+                if (movement != null) { game.StopCoroutine(movement); movement = null; }
+                Leaf.SetActive(!open);
+                if (!Fire && UseTarget != null) UseTarget.Label = (open ? "关门 · " : "推门 · ") + Name;
+                panelCollider.enabled = false;
+                if (snap)
+                {
+                    Pose(open ? 1f : 0f);
+                    panelCollider.enabled = open;
+                }
+                else movement = game.StartCoroutine(SwingTo(open));
+            }
+
+            System.Collections.IEnumerator SwingTo(bool open)
+            {
+                float to = open ? 1f : 0f;
+                while (progress != to)
+                {
+                    yield return null;
+                    Pose(Mathf.MoveTowards(progress, to, Time.deltaTime / .4f));
+                }
+                // Moving hardware must not shove an actor through a wall; the parked leaf is solid.
+                panelCollider.enabled = open;
+                movement = null;
+            }
+
+            void Pose(float at)
+            {
+                progress = at;
+                hinge.localRotation = shutRotation * Quaternion.Euler(0, Mathf.SmoothStep(0, swing, at), 0);
+                if (UseTarget != null)
+                {
+                    Vector3 hand = hinge.TransformPoint(grip);
+                    UseTarget.HandPoint = hand;
+                    UseTarget.Position = at == 0 ? Position + Vector3.up * 1.08f : hand;
+                }
+            }
         }
 
         internal static readonly Vector3 FireDoorPosition = new(14, -3.6f, 10);
         internal readonly List<Door> Doors=new();
         internal GameObject Crate, Rescue;
         readonly List<(string id,GameObject model)> pickups=new();
+        internal GameObject HeavyPickup(NightItemId? item) => item switch
+        {
+            NightItemId.BrineSample => sampleBox,
+            NightItemId.Counterweight => haulCase,
+            _ => null
+        };
+
         readonly List<Bounds> buildingInteriors = new();
         readonly NightGame game;
         readonly Material brass, olive;
@@ -254,12 +331,27 @@ namespace AfterHours
                 handle.transform.SetParent(leaf.transform,true);
                 handle.GetComponent<Collider>().enabled=false;
             }
-            var door=new Door{Name=name,Leaf=leaf,Position=p,Fire=fire,Key=key,
-                Inward=sideInward ?? (p.z > 12 ? Vector3.forward : Vector3.back)};
+            var inward = sideInward ?? (p.z > 12 ? Vector3.forward : Vector3.back);
+            var hinge = new GameObject(name+" 门铰").transform;
+            hinge.SetParent(root, false);
+            hinge.SetPositionAndRotation(p + rotation * Vector3.left * (leaf.transform.localScale.x * .5f) + inward * .05f, rotation);
+            var passage = new GameObject(name+" 门槛碰撞");
+            passage.layer = FloorRoutes.DoorLayer;
+            passage.transform.SetParent(root, false);
+            passage.transform.SetPositionAndRotation(leaf.transform.position, rotation);
+            passage.transform.localScale = leaf.transform.localScale;
+            passage.AddComponent<BoxCollider>();
+            leaf.transform.SetParent(hinge, true);
+            float swing = Vector3.Dot(rotation * Vector3.back, inward) > 0 ? 92f : -92f;
+            var door = new Door(game, leaf, passage, hinge, swing) {
+                Name=name, Position=p, Fire=fire, Key=key, Inward=inward
+            };
             Doors.Add(door);
             Vector3 target = p + Vector3.up * 1.08f;
-            game.Target(target,fire?"推开地下防火门":"推门 · "+name,0,()=>game.ToggleDoor(door),
-                () => !NightDetention.Locks(name, game.State) && !game.KeyDoorLocked(door));
+            var use = game.Target(target,fire?"推开地下防火门":"推门 · "+name,0,()=>game.ToggleDoor(door),
+                () => (!fire || !game.State.firstFireDoor) && !NightDetention.Locks(name, game.State) &&
+                      !game.KeyDoorLocked(door), motion: NightHandAction.Push);
+            door.BindHandle(use, p + rotation * new Vector3(fire ? .63f : .44f, 1.10f, 0) - inward * .11f);
             if (key is not { } spec) return;
             DressKeyDoor(door, spec, target, rotation);
             if (sideInward.HasValue) return;
@@ -319,14 +411,18 @@ namespace AfterHours
             }
         }
 
+        NightState doorState;
         internal void Refresh()
         {
             NightState s=game.State;
+            bool restored = !ReferenceEquals(doorState, s);
+            doorState = s;
             SetNightLighting(s.night);
             foreach (var door in Doors)
             {
                 bool open=door.Fire?s.firstFireDoor:s.openDoors.Contains(door.Name);
-                door.Leaf.SetActive(!open || NightDetention.Locks(door.Name, s));
+                bool detained = NightDetention.Locks(door.Name, s);
+                door.SetOpen(open && !detained, restored || detained);
             }
             RefreshDispatch();
             RefreshReturnLines();
@@ -335,6 +431,7 @@ namespace AfterHours
             RefreshAnnexEquipment();
             SetPowerLighting(s.power);
             foreach(var (id,model) in pickups)model.SetActive(id=="torch"?!s.torch:!s.collected.Contains(id) && NightShiftTrail.KeyAvailable(s,id));
+            if (seatedRelayFuse) seatedRelayFuse.SetActive(s.collected.Contains(NightStreetRelay.SeatedId));
             RefreshShiftCabinet(s);
             RefreshReturnWing(s);
             RefreshBrineStation(s.brine);

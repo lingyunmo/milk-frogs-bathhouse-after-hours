@@ -119,6 +119,34 @@ namespace AfterHours
             throw new Exception("No reachable, unobstructed F prompt at " + text + " " + candidates[0].Position + $" from {lastStop}, floor {floors}, clear {clear}, route {routed}, prompt {other}");
         }
 
+        static void VerifyExplorationLeads()
+        {
+            var state = new NightState();
+            var opening = NightFieldOrders.Current(state);
+            state.torch = true;
+            state.collected.Add("key-linen");
+            Check(opening == NightFieldOrders.Current(state) && opening.place.Contains("前台") && opening.place.Contains("更衣室"),
+                "Picking up a key turned exploration into a step-by-step itinerary");
+            state.dispatch.orderHeld = true;
+            state.dispatch.tracked = FieldOrder.Radio;
+            state.power = true;
+            state.annexIsolated = true;
+            Check(NightFieldOrders.Current(state).place.Contains("任选") && !NightFieldOrders.StreetWaypoint(state).HasValue,
+                "Radio overview picked the aerial over the other two receivers");
+            state.dispatch.tracked = FieldOrder.Drain;
+            Check(NightFieldOrders.Current(state).place.Contains("任选") && NightFieldOrders.Terms(FieldOrder.Drain).Contains("地下泵"),
+                "Drainage failed to present its two alternatives");
+            state.dispatch.orderHeld = false;
+            state.collected.Add("key-linen-used");
+            state.pump = true;
+            state.dispatch.teeth = NightDispatch.Teeth;
+            Check(NightShiftTrail.CabinetOpen(state) && !state.dispatch.RoadReady &&
+                NightFieldOrders.Terms(FieldOrder.Lights) == NightFieldOrders.Terms(FieldOrder.Barrier),
+                "The interchange cabinet and vehicle access were presented as the same requirement");
+            state.beacon = true;
+            Check(!NightFieldOrders.StreetWaypoint(state).HasValue, "A rescue signal permanently pinned the ordinary exit");
+        }
+
         static void VerifyGeneratorTiming(int fps)
         {
             float dt = 1f / fps;
@@ -147,8 +175,11 @@ namespace AfterHours
 
         IEnumerator Verify()
         {
+            VerifyExplorationLeads();
             foreach (int fps in new[] { 30, 60, 144 }) VerifyGeneratorTiming(fps);
             game.NewNight();
+            var doors = AfterHoursDoorSwingSmoke.Verify(game, Field<NightWorld>(game, "world"));
+            while (doors.MoveNext()) yield return doors.Current;
             lastStop = NightState.NewSpawn;
             for(int n=0;n<440;n++) Invoke(game.Player,"UpdateStamina",true,true,.1f);
             Check(!game.Player.Exhausted && game.Player.Stamina>.03f && game.Player.Stamina<.05f,"Full sprint should last about 46 seconds");
@@ -231,12 +262,43 @@ namespace AfterHours
             Check(located.contentRect.width>1 && Vector2.Distance(playerPoint,located.contentRect.center)<3,"Located map arrow not on paper: "+playerPoint+" "+located.contentRect);
             Submit(root.Q<Button>("map-reset"));
             game.SetScreen(NightScreen.Play);
-            string Offer(FieldOrder o) => "接取"+NightFieldOrders.Name(o);
+            string Offer(FieldOrder o) => "查看"+NightFieldOrders.Name(o);
+            void SignOrder(FieldOrder order)
+            {
+                int prior = game.State.dispatch.docket;
+                var target = Visit(Offer(order));
+                Check(target.Immediate && target.Hold == 0, "Work order required a hold just to read: " + order);
+                target.Use();
+                ui.Tick();
+                var sheet = root.Q("order-offer");
+                Check(sheet != null && sheet.Q<Label>(className:"order-terms").text == NightFieldOrders.Terms(order),
+                    "Offer lost its route terms: " + order);
+                Check(game.OrderOffer == order && !game.State.dispatch.orderHeld && game.State.dispatch.docket == prior,
+                    "Reading booked an order: " + order);
+                for (int i=0; i<100; ++i) game.AdvanceOrderOffer(true, .02f);
+                Check(game.OrderOffer == order && game.OrderSignature == 0, "Opening press signed the order");
+                game.AdvanceOrderOffer(false, .02f);
+                for (int i=0; i<18; ++i) game.AdvanceOrderOffer(true, .02f);
+                Check(game.OrderSignature > 0 && !game.State.dispatch.orderHeld,"Signature never started");
+                game.AdvanceOrderOffer(false, .02f);
+                Check(game.OrderSignature == 0 && game.State.dispatch.docket == prior, "Letting go retained a partial signature");
+                for (int i=0; i<50; ++i) game.AdvanceOrderOffer(true, .02f);
+                ui.Tick();
+                Check(!game.OrderOffer.HasValue && root.Q("order-offer")==null && game.WorkingOn(order),
+                    "Signed order missing: " + order);
+            }
             foreach(var station in NightShiftTrail.Stations) Check(!Target(Offer(station.Order)).Available(),"Opening offer: "+station.Order);
             Visit("拿起毛巾库钥匙").Use();
             Check(!Target(Offer(FieldOrder.Drain)).Available(),"Unopened door offers job");
             Visit("用毛巾库钥匙开门").Use();
+            var unopenedDocket = game.State.dispatch.docket;
             Visit(Offer(FieldOrder.Drain)).Use();
+            game.AdvanceOrderOffer(false, .02f);
+            game.AdvanceOrderOffer(true, .10f);
+            game.CloseDispatch();
+            Check(!game.OrderOffer.HasValue && !game.State.dispatch.orderHeld && game.State.dispatch.docket == unopenedDocket,
+                "Closing an unsigned work order changed the docket");
+            SignOrder(FieldOrder.Drain);
             game.SetScreen(NightScreen.Map);
             Submit(root.Q<Button>("switch-orders"));
             Check(root.Query<Button>(className:"order-entry").ToList().Count==1,"Undiscovered jobs in docket");
@@ -282,7 +344,7 @@ namespace AfterHours
                 Visit(NightReturnLines.Label(tap)).Use();
             }
             Check(!job.orderHeld && !Target("插回毛巾库钥匙").Available(),"Exchange unlocked after one job");
-            Visit(Offer(FieldOrder.Lights)).Use();
+            SignOrder(FieldOrder.Lights);
             Target(Offer(FieldOrder.Barrier)).Use();
             Check(game.WorkingOn(FieldOrder.Lights),"Direct offer replaced a held order");
             Check(!Target(Offer(FieldOrder.Barrier)).Available() && targets.Exists(t=>t.Label=="当前不可接取" && t.Position==NightShiftTrail.Stations[2].At && t.Available()),"No busy prompt");
@@ -338,9 +400,11 @@ namespace AfterHours
             }
             exchange.Use();
             Visit("拿起值班室钥匙").Use();
-            Check(NightFieldOrders.Current(game.State).action=="打开值班室","Ledger work shown while the staff door is locked");
+            var looseLead = NightFieldOrders.Current(game.State);
+            Check(looseLead.place.Contains("值班室") && looseLead.place.Contains("后巷") && !looseLead.action.Contains("打开"),
+                "The free-exploration HUD reduced the staff key to a single door instruction");
             Visit("用值班室钥匙开门").Use();
-            Visit(Offer(FieldOrder.Ledger)).Use();
+            SignOrder(FieldOrder.Ledger);
             Check(!Target("核对交班簿").Available(),"Receipt not needed");
             Visit("翻阅收洗联 · 七月十七").Use();
             Visit("核对交班簿").Use();
@@ -350,11 +414,13 @@ namespace AfterHours
             Check(!game.State.story.ledger,"Wrong wash count accepted");
             game.RepairView.selected=1; Invoke(game,"ConfirmRepair");
             Visit("拿起弱电间钥匙").Use();
-            Check(NightFieldOrders.Current(game.State).action=="打开弱电间","Radio work shown while its door is locked");
+            looseLead = NightFieldOrders.Current(game.State);
+            Check(looseLead.place.Contains("弱电间") && looseLead.place.Contains("值守点") && !NightFieldOrders.StreetWaypoint(game.State).HasValue,
+                "A passive lead marked a particular radio station before a decision");
             Visit("用弱电间钥匙开门").Use();
-            Check(NightShiftTrail.Offered(game.State,FieldOrder.Radio) && NightFieldOrders.Current(game.State).action.Contains("联络单"),
-                "Radio lead sent player to call before the order was collected");
-            Visit(Offer(FieldOrder.Barrier)).Use();
+            Check(NightShiftTrail.Offered(game.State,FieldOrder.Radio) && NightFieldOrders.Current(game.State) == looseLead,
+                "Opening the radio door forced a new objective before taking an order");
+            SignOrder(FieldOrder.Barrier);
             Visit("背起绞盘配重").Use();
             Check(game.Player.CarryingLoad,"Carrying speed modifier missing");
             game.Player.Move(Vector2.up,true,.02f);
@@ -373,11 +439,15 @@ namespace AfterHours
             var loadAction=root.Q<Button>("inventory-use");
             Check(loadAction?.text=="放下配重" && root.Q<NightItemPreview>()?.PreviewTexture!=null,"Carried load missing from satchel");
             Submit(loadAction);
+            Check(game.ScreenState==NightScreen.Play && game.HandlingItem && job.carrying,
+                "The inventory drop did not start in the player's hands");
+            Invoke(game,"AdvancePlacement",.50f);
             Check(game.ScreenState==NightScreen.Play && !NightSave.Read().dispatch.carrying,"Inventory action failed to release and save");
             game.Player.Move(Vector2.up,true,.02f);
             Check(game.Player.Sprinting,"Dropping did not restore sprint");
             Visit("背起绞盘配重").Use();
-            Check(game.SetLoadDown(),"Quick drop failed");
+            Check(game.SetLoadDown() && game.State.dispatch.carrying,"Load left the hands before placement");
+            Invoke(game,"AdvancePlacement",.50f);
             Check(!job.carrying && !game.Player.CarryingLoad,"Cannot set load down");
             Visit("背起绞盘配重").Use();
             game.Captured();
@@ -410,7 +480,7 @@ namespace AfterHours
             Check(next.RoadReady && !game.Winding,"Could not raise barrier");
             ui.Tick();
             Check(!normal.Available(),"Rescue without archive");
-            Visit(Offer(FieldOrder.Radio)).Use();
+            SignOrder(FieldOrder.Radio);
             Visit("取发电机启动件").Use();
             Visit("安装启动件").Use();
             Visit("对准飞轮刻线").Use();
@@ -428,7 +498,7 @@ namespace AfterHours
             for(int n=0;n<185;n++) if(game.Tuning)game.Tune(0,Dt);
             Check(game.State.contacted && !game.Tuning,"Cannot confirm directional radio");
             Check(!normal.Available(),"Phone alone bypasses survey");
-            Visit(Offer(FieldOrder.Survey)).Use();
+            SignOrder(FieldOrder.Survey);
             Visit("领测绘相机").Use();
             if (preview != null)
             {
@@ -507,7 +577,7 @@ namespace AfterHours
             Check(game.AlbumOpen,"Contact sheet missing");
             game.CloseDispatch();
 
-            Visit(Offer(FieldOrder.Archive)).Use();
+            SignOrder(FieldOrder.Archive);
             float beforeArchiveMetres = walkingMetres;
             Check(game.State.survey.HasSites && Target("拼接旧底片").Available(),"Lost early negatives across the reload/job handoff");
             Visit("拼接旧底片").Use();
@@ -542,7 +612,8 @@ namespace AfterHours
             game.RepairView.selected=1; Invoke(game,"ConfirmRepair");
             Check(!normal.Available(),"Wrong station accepted");
             game.RepairView.selected=0; Invoke(game,"ConfirmRepair");
-            Check(NightFieldOrders.Current(game.State).action=="翻起接应板", "No actionable rescue lead");
+            Check(NightFieldOrders.Current(game.State).action.Contains("任选") && NightFieldOrders.Current(game.State).place.Contains("备用灯")
+                && !NightFieldOrders.StreetWaypoint(game.State).HasValue, "One optional bus signal was marked as the compulsory exit");
             game.State.night=4;
             Check(normal.Available() && backupBeacon.Available(),"Beacon not reachable on either route");
             Check(NightShiftTrail.Ending(game.State).title=="末班乘客","Missing baseline ending");
