@@ -65,9 +65,15 @@
 }
 .key-hint-text {
     margin: 0 0 0 7px;
-    font-size: 13px;
+    font-size: 16px;
     letter-spacing: 1px;
-    color: var(--ink-faint);
+    color: var(--ink);
+    text-shadow: 0 1px 4px var(--night);
+}
+.key-hint .key {
+    min-width: 27px;
+    height: 27px;
+    font-size: 14px;
 }
 .overline {
     margin: 0 0 6px;
@@ -264,12 +270,13 @@
     letter-spacing: 6px;
     color: var(--ink-faint);
 }
-.title-sheet {
+.sheet.title-sheet {
     position: absolute;
     left: 42%;
     top: 13%;
     max-height: 76%;
-    width: 660px;
+    width: 54%;
+    max-width: 620px;
 }
 
 /* Menu entries shared by the title, pause and ending screens. */
@@ -280,7 +287,7 @@
     min-width: 280px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
-    border-left-width: 2px;
+    border-left-width: 3px;
     border-left-color: rgba(0, 0, 0, 0);
     border-radius: 0;
     font-size: 26px;
@@ -297,7 +304,7 @@
     padding-left: 20px;
     color: #fff6e2;
     border-left-color: var(--brass);
-    background-color: rgba(202, 164, 107, .07);
+    background-color: rgba(202, 164, 107, .17);
 }
 .menu-item:active {
     color: var(--brass-bright);
@@ -805,9 +812,10 @@
     height: 40px;
     font-size: 21px;
 }
-.compact .title-sheet {
+.compact .sheet.title-sheet {
     left: 5%;
     width: 90%;
+    max-width: 90%;
 }
 .compact .objective {
     left: 22px;

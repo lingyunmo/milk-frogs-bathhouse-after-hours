@@ -15,7 +15,7 @@ namespace AfterHours
             (Ticket.Name,"未寄出的名字","守闸人的枕头下压着半页纸。","一个人的名字，跟着车票进了你的口袋。"),
             (Ticket.Broadcast,"有人应名","弱电间的话筒还挂在原处。","你报出了那个名字，最后一排有人答到。"),
             (Ticket.Deposit,"请日班亲启","交班桌上有一块还软的封蜡。","司机签收了那封交给早班的底片。"),
-            (Ticket.CoreCargo,BrineRoute.CarryTitle,"？？？","司机没问你，为什么一路抱着那只暖匣。"),
+            (Ticket.CoreCargo,BrineRoute.CarryTitle,"？？？","你提着样芯上了末班车。过了石桥，司机才看见桥头亮起的红灯。"),
             (Ticket.Overrun,BrineRoute.LostTitle,"？？？","核警报响过，隔离闸内再无回音。"),
             (Ticket.NuclearEscape,BrineRoute.ClearTitle,"？？？","东闸外只留下你一个人的脚印。核事故档案记下了一名生还者。"),
             (Ticket.LastNight,"最后一夜","地下室的门闩又落下一格。","第五夜，走廊的灯再也没亮。"),
@@ -48,7 +48,7 @@ namespace AfterHours
     internal sealed partial class NightInterface
     {
         Button TicketTab(VisualElement stage,bool open) => Act(stage, open?"末班车票夹  −":"末班车票夹  ＋",
-            ()=>Open(open?"":"tickets"),"ticket-tab serif","ticket-tab");
+            ()=> { if (open) CloseSubpage(); else Open("tickets"); },"ticket-tab serif","ticket-tab");
 
         void BuildTicketDrawer(VisualElement stage)
         {
@@ -62,6 +62,7 @@ namespace AfterHours
             var pages=new ScrollView(ScrollViewMode.Vertical);
             pages.AddToClassList("ticket-scroll");
             card.Add(pages);
+            BindReadingKeys(stage, pages);
             foreach(var page in NightTickets.Book)
             {
                 bool stamped=NightTickets.Stamped(page.Id);

@@ -9,7 +9,7 @@ namespace AfterHours
 
         internal static string Name(FieldOrder order) => order switch
         {
-            FieldOrder.Ledger => "「第十三条毛巾」",
+            FieldOrder.Ledger => "「七月收洗账」",
             FieldOrder.Survey => "「水线为证」",
             FieldOrder.Archive => "「底片上的人」",
             FieldOrder.Lights => "「街灯次第亮」",
@@ -38,7 +38,7 @@ namespace AfterHours
             {
                 case FieldOrder.Ledger: return state.story.receipt
                     ? ("把收洗数填回缺页", "主楼三层 · 值班室")
-                    : ("找盖过章的那一联", "后巷洗衣店 · 收付台");
+                    : ("查找洗衣店的实收联", "后巷洗衣店 · 收付台");
                 case FieldOrder.Survey: return RiverSurvey.Lead(state);
                 case FieldOrder.Archive:
                     if (!state.survey.camera) return RiverSurvey.Lead(state);
@@ -47,7 +47,7 @@ namespace AfterHours
                     if (!state.survey.spliced) return ("拼好玻璃底片", "守闸宿舍 · 看片灯台");
                     return ("印出夜班合影", "旧照相馆 · 印相台");
                 case FieldOrder.Lights:
-                    return ("启动街区的四台机组", "M 地图　·　机组位置与夜班工单");
+                    return ("启动街区的四台机组", "街区四角 · M 查看机位");
                 case FieldOrder.Drain:
                     if (state.power && state.sinkStage == 2) return ("启动排水泵", "地下室 · 循环泵房");
                     int line = (job.sealedLines & 1) == 0 ? 0 : (job.sealedLines & 2) == 0 ? 1 : 2;
@@ -55,7 +55,7 @@ namespace AfterHours
                 case FieldOrder.Barrier:
                     if (job.delivered) return ("摇绞盘，抬起路障", "石桥路 · 站牌前的桥杆");
                     if (job.carrying) return ("把配重挂上绞盘", "沿石桥路往东 · 站牌前的桥杆");
-                    return (job.loadFeet == NightDispatch.LoadDepot ? "去街边泵房取配重" : "取回放下的配重", "配重位置已标在地图上");
+                    return job.loadFeet == NightDispatch.LoadDepot ? ("取绞盘配重", "街边泵房") : ("取回放下的配重", "M 查看落点");
                 default:
                     if (!state.power)
                     {

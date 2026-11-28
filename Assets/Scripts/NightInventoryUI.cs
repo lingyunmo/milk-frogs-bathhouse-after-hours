@@ -87,6 +87,7 @@ namespace AfterHours
                 selectedItem = null;
                 var empty = Area(inventoryGrid, "inventory-empty");
                 Type(empty, showNotes ? "还没有找到线索。" : "背包是空的。", "inventory-empty-text serif");
+                if (focusSelected) Focus(showNotes ? recordTab : supplyTab);
                 return;
             }
 

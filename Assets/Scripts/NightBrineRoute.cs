@@ -88,12 +88,13 @@ namespace AfterHours
             var m=Marks[i];
             return m.Left+"  |  "+Symbols[Index(m.A,wheel)]+Symbols[Index(m.B,wheel)]+"  |  "+m.Right;
         }
-        internal const string Inscription = "旧线从井到河。同印相接，每段只抄进水那头的头一个字。\n四段分别留在测站、相馆、宿舍、井房的外墙。";
+        internal const string MarkAction = "拓下交运号";
+        internal const string Inscription = "旧线从井通到河。把四段按两头相同的地标接起来。每段只抄靠进水端的那个字符。";
         static readonly string[] MarginNotes = {
             "测站底稿 · 八七年的最后一通电话收到两遍。第二遍，整队人已上车。",
             "暗房底稿 · 同一张底片重印两次，第二张的人全朝着管口。",
-            "宿舍交班 · 每晚打烊，值守床就少一人。河对面却总能点齐他们。",
-            "闸井封条 · 试验站已拆。样芯还在替回水线留着最后一夜。"
+            "宿舍交班 · 三张铺都空了。隔河点名，三个人都应了。",
+            "闸井封条 · 昨晚换的记录纸，今天又打了一遍七月十七日。铅封没动。"
         };
         internal static string FieldRecord(int i,int wheel) => Rubbing(i,wheel)+"　"+MarginNotes[i];
 
@@ -109,7 +110,7 @@ namespace AfterHours
         internal static (string title,string caption) Epilogue(Ticket ticket, BrineRun run) => ticket switch
         {
             Ticket.CoreCargo => (CarryTitle,"车过石桥，路边的辐射监测灯由绿转红。司机熄了火。封条完整，车上的人却都听见了匣子里的点名。"),
-            Ticket.Overrun when run.radiationLost => (LostTitle,"离门还剩几步，胸前的辐射计已响成一声。奶娃拖着你的袖口往背风处挪。监测带上，你的那一栏停在红区。"),
+            Ticket.Overrun when run.radiationLost => (LostTitle,"胸前的辐射计响成一声长鸣。奶娃拖着你的袖口往背风处挪。监测带上，你的那一栏停在红区。"),
             Ticket.Overrun when run.missedExit => (LostTitle,"东闸开着。奶娃在另一头敲了三下，等你的第四声。核爆掀开廊顶时，录音在这里断了。"),
             Ticket.Overrun => (LostTitle,"南堤停止回话。隔离闸的最后一段录音里，早已撤走的人还在报数。第二次核爆之后，再没有人接班。"),
             _ => (ClearTitle,"东闸在身后落了锁。门里敲了三下。堤外那把椅子还空着，帽子就搁在座上。核事故交班簿的末行，后来只填了一个人。")
@@ -139,7 +140,7 @@ namespace AfterHours
         internal static Vector3 Mouth(int lane) => new(249+lane*.7f,.04f,-33.4f+lane*2.15f);
         internal static Vector3 Breach(int lane) => new(272.8f,.04f,-33.4f+lane*2.15f);
         internal static (string action,string place) Lead(BrineRun run) => run.Fighting
-            ? ("守住隔离闸　"+(run.wave+1)+" / 3",run.ShellLane switch { 0=>"南线硬壳　·　扳南手轮", 2=>"北线硬壳　·　扳北手轮", _=>"南堤隔离闸　·　守住三道来水口" })
+            ? ("守住隔离闸　"+(run.wave+1)+" / 3",run.ShellLane switch { 0=>"南线硬壳　·　扳南手轮", 2=>"北线硬壳　·　扳北手轮", _=>"南堤　·　三处来水口" })
             : run.gateReleased ? ("穿过泄洪廊","向东 · 拉开尽头的逃生栓　　"+Mathf.CeilToInt(run.escapeTime)+" 秒")
             : ("跟上奶娃，去东闸","隔离闸东侧 · 等奶娃拉开闸门");
     }
@@ -152,7 +153,7 @@ namespace AfterHours
             for(int i=0;i<BrineRoute.Marks.Length;i++)
             {
                 int mark=i;
-                Target(BrineRoute.Marks[i].Point,"拓下旧线记号",.65f,()=>RecordMark(mark),
+                Target(BrineRoute.Marks[i].Point,BrineRoute.MarkAction,.65f,()=>RecordMark(mark),
                     ()=>!State.detained && State.brine.CanRecordMarks && (State.brine.rubbings & (1<<mark))==0);
             }
             Target(BrineRoute.Dial,"读封门铭牌",.18f,()=>Notify(State.brine.CanRecordMarks ? BrineRoute.Inscription : BrineInquiry.LockNotice,9),
@@ -161,25 +162,25 @@ namespace AfterHours
             {
                 var prompts=new string[4];
                 for(int i=0;i<4;i++) prompts[i]="井 → 河　　"+(i+1)+" 号字轮\n"+BrineRoute.Notebook(State.brine,false);
-                OpenRepair("旧线封门",BrineRoute.Dial,BrineRoute.Symbols,prompts,BrineRoute.Combination(State.brine.wheel),()=>
+                OpenRepair(RepairActivity.Wheels, "旧线封门",BrineRoute.Dial,BrineRoute.Symbols,prompts,BrineRoute.Combination(State.brine.wheel),()=>
                 {
                     State.brine.stage=BrineStage.Unsealed;
-                    Emit(BrineRoute.Dial,.78f,"tool"); world.Refresh(); SaveProgress(); Notify("里面传来冰裂的声音。");
+                    Emit(BrineRoute.Dial,.78f,"tool"); world.Refresh(); SaveProgress(); Notify("字轮卡进槽里。门缝里的冰裂开了。");
                 });
                 panel.wholeCode = new int[4];
             },()=>!State.detained && State.brine.stage==BrineStage.Quiet && State.brine.rubbings==15);
             Target(BrineRoute.Sample+new Vector3(-1.55f,-.10f,.35f),"翻看交运簿",.35f,()=>
-                Notify("七月十七。试验站撤走时，把核样芯留在八七年的旧回水线上。每晚落闸，失踪的夜班工便沿管线回来。南堤的黄衣守闸人，一直没下班。",9),
+                Notify("七月十七日　交运簿\n21:10　试验站末车开走。样芯原匣留存。\n23:40　南堤来电点名。三个人都应了。我亲眼看着他们上的车。",9),
                 ()=>!State.detained && State.brine.stage is BrineStage.Unsealed or BrineStage.Carrying);
             Target(BrineRoute.Sample,"提起试验核聚变样芯",.75f,()=>
             {
                 State.brine.stage=BrineStage.Carrying; world.Refresh(); SaveProgress();
-                Notify("交运联有两栏：原匣随车；留在南堤，封死回水线。守闸栏只有一枚湿手印。",7);
+                Notify("匣上夹着两张交运联。一张盖着末班车的章，另一张写着「南堤隔离闸」。签收栏里留着个湿手印。",7);
             },()=>!State.detained && State.brine.stage==BrineStage.Unsealed);
             Target(BrineRoute.Socket,"部署样芯 · 封锁车道",1.1f,()=>
-                OpenRepair("堤岸隔离闸",BrineRoute.Socket,new[]{"合上匣盖","封路并部署"},
-                    new[]{"封条背面写着：一旦接入旧线，整条街都会受冲击。车队撤离，留守者只走东闸。接入样芯？"},new[]{1},ConnectBrineFeed),
-                ()=>!State.detained && State.brine.stage==BrineStage.Carrying);
+                OpenRepair(RepairActivity.IsolationGate, "堤岸隔离闸",BrineRoute.Socket,new[]{"收起样芯","接入并封路"},
+                    new[]{"接入样芯后，车道将永久封闭，末班车停止接客。应急出口在东闸。"},new[]{1},ConnectBrineFeed),
+                ()=>!State.detained && State.brine.stage==BrineStage.Carrying && !State.brine.arming);
             brineInterlock=Target(NightGrid.Switch,"拨到东闸应急供电",.72f,CloseEastSupply,
                 ()=>State.brine.arming && !State.brine.eastSupply);
             for(int side=0;side<2;side++)
@@ -191,7 +192,7 @@ namespace AfterHours
                     var r=State.brine;
                     r.divertedLane=lane; r.divertTime=4; r.divertCooldown=7;
                     soundscape.Play(at,"pipe-leak",1);
-                    Notify("水头顶住了这一线。",3);
+                    Notify(lane==0 ? "南线开闸，回水涌进来了。" : "北线开闸，回水涌进来了。",3);
                 },()=>State.brine.Fighting && State.brine.divertCooldown<=0);
             }
             brineExit=Target(BrineRoute.Exit,"拉开逃生栓",.65f,()=>EndBrine(true),
@@ -203,7 +204,7 @@ namespace AfterHours
             if(State.detained || !State.brine.CanRecordMarks) return;
             State.brine.rubbings|=1<<i;
             Emit(BrineRoute.Marks[i].Point,.32f,"paper"); world.Refresh(); SaveProgress();
-            Notify(BrineRoute.Rubbing(i,State.brine.wheel)+"　·　B 查阅摹本与底稿",4);
+            Notify(BrineRoute.Rubbing(i,State.brine.wheel)+"　·　已记入巡检机抄页",4);
         }
     }
 }

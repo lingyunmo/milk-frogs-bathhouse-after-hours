@@ -159,6 +159,18 @@ namespace AfterHours
             game.State.charge = 300;
             game.Player.SetTorch(true);
             var root=Field<VisualElement>(ui,"root");
+            game.SetScreen(NightScreen.Title);
+            yield return null;
+            Submit(root.Q<Button>("new-night"));
+            Check(root.Q<Button>("start-over") != null, "New game skipped the overwrite confirmation");
+            bool Focused(string name) => root.Q<Button>(name) is { } button && root.focusController.focusedElement == button;
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while (!Focused("back") && Time.realtimeSinceStartup < deadline) yield return null;
+            Check(Focused("back"), "Restart focus should be cancel, got " + (root.focusController.focusedElement as VisualElement)?.name);
+            Submit(root.Q<Button>("back"));
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (!Focused("new-night") && Time.realtimeSinceStartup < deadline) yield return null;
+            Check(Focused("new-night"), "Cancel did not restore title navigation");
             game.SetScreen(NightScreen.Pause);
             Check(root.Q<Button>("inspect-pinned-print")==null,"Paused menu leaked undiscovered photograph");
             Submit(root.Q<Button>("options"));
@@ -239,6 +251,7 @@ namespace AfterHours
             Visit("取发电机启动件").Use();
             Visit("安装启动件").Use();
             Visit("对准飞轮刻线").Use();
+            Check(game.RepairView.Heading=="机修" && game.RepairView.ShowStep,"Flywheel lost its operation context");
             foreach(int answer in new[]{1,0,2}) { game.RepairView.selected=answer; Invoke(game,"ConfirmRepair"); }
             Visit("点动发电机").Use();
             Visit("给前台和弱电间送电").Use();
@@ -325,16 +338,22 @@ namespace AfterHours
             }
             exchange.Use();
             Visit("拿起值班室钥匙").Use();
+            Check(NightFieldOrders.Current(game.State).action=="打开值班室","Ledger work shown while the staff door is locked");
             Visit("用值班室钥匙开门").Use();
             Visit(Offer(FieldOrder.Ledger)).Use();
             Check(!Target("核对交班簿").Available(),"Receipt not needed");
             Visit("翻阅收洗联 · 七月十七").Use();
             Visit("核对交班簿").Use();
+            Check(game.RepairView.Heading=="对账" && !game.RepairView.ShowStep && game.RepairView.ExitLabel=="合上",
+                "Single-entry ledger uses machine steps");
             game.RepairView.selected=0; Invoke(game,"ConfirmRepair");
             Check(!game.State.story.ledger,"Wrong wash count accepted");
             game.RepairView.selected=1; Invoke(game,"ConfirmRepair");
             Visit("拿起弱电间钥匙").Use();
+            Check(NightFieldOrders.Current(game.State).action=="打开弱电间","Radio work shown while its door is locked");
             Visit("用弱电间钥匙开门").Use();
+            Check(NightShiftTrail.Offered(game.State,FieldOrder.Radio) && NightFieldOrders.Current(game.State).action.Contains("联络单"),
+                "Radio lead sent player to call before the order was collected");
             Visit(Offer(FieldOrder.Barrier)).Use();
             Visit("背起绞盘配重").Use();
             Check(game.Player.CarryingLoad,"Carrying speed modifier missing");
@@ -653,6 +672,9 @@ namespace AfterHours
                 while(shot.MoveNext()) yield return shot.Current;
             }
             handset.Use();
+            Check(!Array.TrueForAll(ReturnCircuit.Pipes, p => game.Message.Contains(p)) &&
+                !Array.TrueForAll(ReturnCircuit.Pipes, p => game.State.circuit.Stub.Contains(p)),
+                "All pipe names exposed in the HUD or ticket before the sounds played");
             yield return new WaitForSecondsRealtime(.75f);
             Visit("叩井管").Use();
             Visit("叩岸管").Use();
@@ -669,7 +691,10 @@ namespace AfterHours
             Visit("掀开签收窗铅封").Use();
             Visit("重叠两联票根").Use(); Answers(0);
             Check(!game.State.circuit.compared,"Wrong witness mark accepted");
-            Answers(2); Visit("拿起回线听筒").Use(); Answers(0,0,1);
+            Answers(2); Visit("拿起回线听筒").Use();
+            Check(game.RepairView.Heading=="通话" && !game.RepairView.ShowStep && game.RepairView.ExitLabel=="挂断",
+                "Final conversation presented as a repair");
+            Answers(0,0,1);
             Check(game.State.circuit.Solved && !NightTickets.Stamped(Ticket.Return),"Signed reply awarded ticket before boarding");
             game.ContinueNight(); lastStop=game.Player.Feet;
             Visit("登上救援车").Use();

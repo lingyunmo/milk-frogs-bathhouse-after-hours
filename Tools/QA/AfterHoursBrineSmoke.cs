@@ -175,7 +175,7 @@ namespace AfterHours
             game.NewNight();
             CheckBrineInquiry();
             var s=game.State;
-            var book=targets.Where(t=>t.Label=="拓下旧线记号").ToArray();
+            var book=targets.Where(t=>t.Label==BrineRoute.MarkAction).ToArray();
             Need(book.Length==4 && !Target("拨动四位字轮").Available(),"Early vault access");
             for(int i=0;i<4;i++)
             {
@@ -219,6 +219,7 @@ namespace AfterHours
             Use(Target("部署样芯 · 封锁车道"),new Vector3(274.1f,.07f,-30.5f)); Enter(0);
             Need(game.RepairView==null && s.CanBoard && s.brine.stage==BrineStage.Carrying,"Cancel committed the route");
             Use(Target("部署样芯 · 封锁车道"),new Vector3(274.1f,.07f,-30.5f)); Enter(1);
+            Need(!Target("部署样芯 · 封锁车道").Available(),"Committed core still offers to cancel deployment");
             Need(!s.CanBoard && !s.beacon && !Target("登上救援车").Available() && !game.CanObserveLive,"Bus/observer remained available");
             var handle=GameObject.Find("胶木横握把").GetComponent<Renderer>();
             var grate=GameObject.Find("带锈的扁钢箅").GetComponent<Renderer>();

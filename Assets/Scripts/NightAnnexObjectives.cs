@@ -33,7 +33,7 @@ namespace AfterHours
                 else if (!State.annexIsolated) Notify("表针贴着红线不动。封条上印着「二层机修」。", 6);
                 else Notify("端子只剩三个钉眼。盖内印着「原图留档」。", 6);
             }, () => !State.annexRelay && !CanWireAnnex());
-            Target(relay, "接通外线旁路", 0, () => OpenRepair("中继机旁路", relay,
+            Target(relay, "接通外线旁路", 0, () => OpenRepair(RepairActivity.RelayWiring, "中继机旁路", relay,
                 new[] { "Ⅰ", "Ⅱ", "Ⅲ" },
                 new[] { "屏蔽线的铜辫散开了。", "线路一端还有压痕。", "通报线只剩短短一截。" },
                 new[] { 1, 2, 0 }, () => Repair(relay, .92f, () =>

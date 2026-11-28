@@ -102,9 +102,7 @@ namespace AfterHours
 
             Enter(0, "发电机房", 10);
             yield return Still("generator-room", 5.4f);
-            OpenRepair("飞轮校准", new Vector3(-10, -2.57f, 18.92f), new[] { "Ⅰ", "Ⅱ", "Ⅲ" },
-                new[] { "机壳刻着 Ⅱ → Ⅰ → Ⅲ。先把第二道刻线推到指针下。" }, new[] { 1 }, () => { });
-            panel.selected = 1;
+            OpenFlywheel(new Vector3(-10, -2.57f, 18.92f), () => { });
             yield return Still("repair-panel", .8f);
             panel = null;
 

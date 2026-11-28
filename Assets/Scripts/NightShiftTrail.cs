@@ -34,11 +34,11 @@ namespace AfterHours
         internal static readonly NightInventoryItem[] Papers =
         {
             new(NightItemId.WashSlip, "收洗联 · 七月十七", "证物",
-                "安置点送洗　大浴巾十二条。\n另收小巾一条，右角有结。别拆，人家凭这个来认。\n\n复秤十三条。经手人一栏，只剩半枚湿指印。", status:"后巷洗衣店"),
+                "安置点送洗　大浴巾十二条。\n另收小巾一条，右角有结。别拆，人家凭这个来认。\n\n合计那格洇开了。经手人一栏，只剩半枚湿指印。", status:"后巷洗衣店"),
             new(NightItemId.Founding, "浴票第一号", "记录",
                 "一九八九年，开张头一天。\n十二家凑的钱，只够把避水的旧洗衣棚翻一遍。\n\n头池热水别卖票。谁当年在棚里捱过一宿，今天都回来洗。", status:"街边洗衣店"),
             new(NightItemId.Names, "借衣簿 · 末页", "证物",
-                "借出　庙会黄布头一只，黑手套一双。哄刚上岸的孩子用。\n领用人　袁素琴（临工）　归还　＿＿\n\n别拿床位簿找她，临工不占床。问名字去弱电间。底片请封好，留给日班。", status:"守闸宿舍"),
+                "借出　庙会黄布头一只，黑手套一双。哄刚上岸的孩子用。\n领用人　袁素琴（临工）　归还　＿＿\n\n别拿床位簿找她，临工不占床。电台来问，照上头的名字念。底片原件归早班保管。", status:"守闸宿舍"),
             new(NightItemId.Tape, "关门试音记录", "证物",
                 "白班试水，喇叭没响。闭店拉闸，管子震了一下，喇叭笑了三声。线我亲手剪了。　许\n\n隔晚补记：门外那小孩问我，昨天是谁在里面逗他。",status:"东堤闸井房")
         };
@@ -65,19 +65,21 @@ namespace AfterHours
         };
         internal static (string action, string place) Next(NightState s)
         {
-            if (!s.collected.Contains("key-linen")) return s.torch ? ("看看长凳上的白布结","二楼 · 更衣室") : ("长凳底下还有一点光","二楼 · 更衣室");
-            if (!DoorUsed(s,"key-linen")) return ("试试布条上那个房间","二楼 · 毛巾库");
-            if (!s.Drained) return ("钢架上压着一本交班簿","二楼 · 毛巾库");
-            if (!CabinetOpen(s)) return ("前台响了一声，街边泵房也亮了灯","一楼 · 前台　／　街边泵房");
-            if (!s.story.exchanged) return ("去听听哪只锁弹开了","东堤 · 水文站交接柜");
+            if (!s.collected.Contains("key-linen")) return (s.torch ? "看看长凳上的白布结" : "去更衣长凳拿手电","二楼 · 更衣室");
+            if (!DoorUsed(s,"key-linen")) return ("打开毛巾库","二楼 · 毛巾库");
+            if (!s.Drained) return ("翻看架上的交班簿","二楼 · 毛巾库");
+            if (!CabinetOpen(s)) return ("接手街灯或路障的抢修","一楼 · 前台　／　街边泵房");
+            if (!s.story.exchanged) return ("到交接柜归还毛巾库钥匙","东堤 · 水文站交接柜");
             if (!s.collected.Contains("key-staff")) return ("取走柜里的早班匙","东堤 · 水文站交接柜");
-            if (!s.story.ledger) return ("查早班簿上缺的那一页","主楼三层 · 值班室");
-            if (!s.collected.Contains("key-uplink")) return ("簿子底下压着一把缠胶布的钥匙","主楼三层 · 值班室");
-            if (!s.contacted || !DoorUsed(s,"key-uplink")) return ("去找那部还能拨出去的电话","主楼三层 · 弱电间");
-            if (!s.survey.ReportReady) return ("司机在等东堤的水尺","水文站 · 器材台");
-            if (!s.survey.archive) return ("暗房还压着一张没印的底片","旧照相馆 · 印相台");
-            if (s.RoadSurveyComplete) return ("照着相片翻正旧站牌", "街尾 · 反光接应板");
-            return !s.dispatch.AllRunning ? ("街灯还没全亮","一楼 · 前台电台") : ("给车放行","街边泵房 · 绞盘交班牌");
+            if (!DoorUsed(s,"key-staff")) return ("打开值班室","主楼三层 · 值班室");
+            if (!s.story.ledger) return ("翻查早班簿","主楼三层 · 值班室");
+            if (!s.collected.Contains("key-uplink")) return ("收起簿子旁的钥匙","主楼三层 · 值班室");
+            if (!DoorUsed(s,"key-uplink")) return ("打开弱电间","主楼三层 · 弱电间");
+            if (!s.contacted) return ("查看值班电工的联络单","主楼三层 · 弱电间");
+            if (!s.survey.ReportReady) return ("到水文站查当夜水位","水文站 · 器材台");
+            if (!s.survey.archive) return ("到照相馆查旧站牌的合影","旧照相馆 · 印相台");
+            if (s.RoadSurveyComplete) return ("对照相片校正接应板", "街尾 · 反光接应板");
+            return !s.dispatch.AllRunning ? ("接手街灯抢修","一楼 · 前台电台") : ("接手桥杆抢修","街边泵房 · 绞盘交班牌");
         }
 
         internal static bool Has(NightState s, NightItemId id) => s.collected.Contains(id.ToString());
@@ -113,14 +115,14 @@ namespace AfterHours
                     hud.ReceiveDispatch();
                     string message = order switch
                     {
-                        FieldOrder.Drain => "交班簿：回水一路漏到街沟。听三路阀门，或换水槽的圈，再开地下泵。",
+                        FieldOrder.Drain => "交班簿上有两行油笔字：「三路回水管还有漏点。备用排水泵等二楼水槽修好再开。」",
                         FieldOrder.Lights => "「四个角都黑了。哪盏先亮，我就往哪边开。」",
-                        FieldOrder.Barrier => "泵工手记：配重留在脚边。背去街尾，挂上再摇。",
+                        FieldOrder.Barrier => "泵工留字：「桥杆少块配重。东西在我这儿，今天没搬成。」",
                         FieldOrder.Ledger => "早班簿夹着半张复写纸：十二人。收洗数那一角撕了。另一联送过后巷。",
                         FieldOrder.Radio => "耳机里两声忙音。老电工留字：线断了还可以用街尾的天线。",
-                        FieldOrder.Survey => "司机：拿三段测深和三处洪痕来。柜台里的相机还能用。",
-                        FieldOrder.Archive when State.survey.HasSites => "相袋背面：三处都在这卷里。去守闸宿舍，灯台能把接缝照出来。",
-                        _ => "相袋背面：两个站牌喊一个站名。照铜钉拍齐三处旧址，到宿舍灯台合片。"
+                        FieldOrder.Survey => "司机：「我不敢凭肉眼过桥。三段水深，还有堤上那三处水痕，给我留个准数。」",
+                        FieldOrder.Archive when State.survey.HasSites => "相袋背面：「三张都收齐了。看片灯还放在守闸宿舍。」",
+                        _ => "相袋背面：「两个站牌都写着石桥。拍旧址那天，我在取景的地方钉了铜钉。」"
                     };
                     Notify(message,6.5f);
                     world.Refresh();
@@ -138,7 +140,7 @@ namespace AfterHours
                 Notify("旧匙卡在锁芯里。旁边那把刻着「三楼早班」。");
                 SaveProgress();
             }, () => !State.detained && NightShiftTrail.CabinetOpen(State) && !State.story.exchanged);
-            Target(NightShiftTrail.StaffDesk,"核对交班簿",0,()=>OpenRepair("收洗数 · 七月十七",NightShiftTrail.StaffDesk,
+            Target(NightShiftTrail.StaffDesk,"核对交班簿",0,()=>OpenRepair(RepairActivity.Ledger, "收洗数 · 七月十七",NightShiftTrail.StaffDesk,
                 new[]{"十二条","十三条","十四条"},new[]{"入册十二人。后巷的实收联上，当夜过秤几条？"},new[]{1},
                 ()=>{ State.story.ledger=true; SaveProgress(); }),()=>WorkingOn(FieldOrder.Ledger) && State.story.receipt);
             for (int i=0; i<NightShiftTrail.Papers.Length; i++)

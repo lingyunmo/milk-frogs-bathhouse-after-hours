@@ -61,7 +61,7 @@ namespace AfterHours
             var t=s.circuit;
             string action=t.room switch
             {
-                1 => "塔背后的窗亮了。去取一张空票",
+                1 => "给空白票根打孔",
                 2 => "用透光架读出纸背的孔位",
                 3 => t.heard ? "照刚才的顺序叩三根管" : "接上听筒，听哪根管先响",
                 4 => !t.capsule ? "取出装票的气筒" : !t.vented ? "先放掉筒里的余压" : "把筒送回票根那一路",
@@ -76,9 +76,11 @@ namespace AfterHours
         internal string Stub => room switch
         {
             2 => "你亲手在正面打了"+Holes[punch]+"。熨印架吃纸时，墨面朝下。",
-            3 => "透光水印："+ReturnLabel+"路。监听席能把气路里的敲击放大。"+(heard ? "刚才听见"+Pipes[Beat(0)]+"、"+Pipes[Beat(1)]+"、"+Pipes[Beat(2)]+"。" : ""),
+            3 => "水印："+ReturnLabel+"路。监听席铜牌上刻着「原样叩回」。"+(heard ? "拿起听筒，还能再听一遍。" : ""),
             4 => "回执走"+ReturnLabel+"路。筒身刻着「装票、泄压、投递」。",
-            _ => coverLifted ? "当晚的落地联也打着"+Holes[punch]+"。纸边印着一九八七年七月十七日。背面是十二家人的合契：棚改浴场，白天两路各用，打烊时接回老线。等她交班，才许拆。" : "外筒已经空了。签收窗的封蜡还完整。"
+            _ when compared => "两个孔的毛边都合得上。旧联背面是十二家人的合契：棚改浴场，白天两路各用，打烊时接回老线。等她交班，才许拆。",
+            _ when coverLifted => "签收窗旧联上盖着一九八七年七月十七日的章。你手里这半张，在正面打了"+Holes[punch]+"。",
+            _ => "外筒已经空了。签收窗的封蜡还完整。"
         };
     }
 
@@ -125,8 +127,8 @@ namespace AfterHours
             Target(ReturnWing.Desk(2),"把票压上透光架",0,()=>
             {
                 var t=State.circuit;
-                OpenRepair("背印 · 透光架",ReturnWing.Desk(2),ReturnCircuit.Holes,
-                    new[]{"纸正面是"+ReturnCircuit.Holes[t.punch]+"。墨面朝下，左右对调。移动镜架对准背孔。"},
+                OpenRepair(RepairActivity.LightTable, "背印 · 透光架",ReturnWing.Desk(2),ReturnCircuit.Holes,
+                    new[]{"票根正面打了"+ReturnCircuit.Holes[t.punch]+"。铜牌上刻着「墨面朝下」。哪一孔能透过光？"},
                     new[]{2-t.punch},()=>CompleteRoom(2,"水印显出一个「"+t.ReturnLabel+"」。监听间的管帽松开了。","paper"));
             },()=>AtCircuitRoom(2));
             Target(ReturnWing.Desk(3),"接听三根传声管",.38f,()=>
@@ -135,7 +137,6 @@ namespace AfterHours
                 t.heard=true; t.matched=0;
                 StopPipePlayback();
                 pipeSequence=StartCoroutine(PlayPipeSequence(t));
-                Notify("听筒里依次传来："+ReturnCircuit.Pipes[t.Beat(0)]+"、"+ReturnCircuit.Pipes[t.Beat(1)]+"、"+ReturnCircuit.Pipes[t.Beat(2)]+"。",6);
                 SaveProgress();
             },()=>AtCircuitRoom(3));
             for(int i=0;i<3;i++)
@@ -183,26 +184,26 @@ namespace AfterHours
             {
                 State.circuit.coverLifted=true; world.RefreshReturnWing(State);
                 soundscape.Play(ReturnWing.Desk(5),"paper",.7f);
-                Notify("铅封压着一九八七年的报纸。窗里刚落下的票，却打着你选的"+ReturnCircuit.Holes[State.circuit.punch]+"。自己的半张还在身上。",12);
+                Notify("签收窗里有半张票，垫着八七年七月十七日的报纸。你手里还有半张。",12);
                 SaveProgress();
             },()=>AtCircuitRoom(5)&&!State.circuit.coverLifted);
             Target(ReturnWing.Desk(5),"重叠两联票根",0,()=>
             {
                 var t=State.circuit;
-                OpenRepair("两联骑缝孔",ReturnWing.Desk(5),ReturnCircuit.Holes,new[]{"把自己刚刚打过的那个孔压在旧联的透光点上。"},
+                OpenRepair(RepairActivity.Ticket, "两联骑缝孔",ReturnWing.Desk(5),ReturnCircuit.Holes,new[]{"把自己刚刚打过的那个孔压在旧联的透光点上。"},
                     new[]{t.punch},()=>
                     {
                         t.compared=true;
-                        Notify("两个孔连毛刺都贴合。刚才投出的票，落在了八七年。那头的听筒还没挂。",9);
+                        Notify("两个孔连毛刺都合上了。旧联的收件章是八七年。窗边的听筒响了。",9);
                         SaveProgress();
                     });
             },()=>AtCircuitRoom(5)&&State.circuit.coverLifted&&!State.circuit.compared);
             Target(ReturnWing.Handset,"拿起回线听筒",.35f,()=>
             {
-                OpenRepair("七月十七 · 回线",ReturnWing.Handset,
+                OpenRepair(RepairActivity.Call, "七月十七 · 回线",ReturnWing.Handset,
                     new[]{"再听","让她上车"},new[]{"水那头传来你刚叩的三声。「十二个孩子都在车上。刚才喊救命的，是你？」",
-                    State.circuit.CallerEcho+"她听见的是今晚的你。她摘下黄头套，又要回水里找第十三个人。",
-                    "烧水时，两路管子各通一岸。打烊一泄压，两次末班车便听得见彼此。黄皮顺着你出声的地方追了一夜。现在，给她一个收班的回话。"},
+                    State.circuit.CallerEcho+"「那个黄布头我摘了，你别怕。我还以为水里少捞了一个。」",
+                    "那头响起末班车的喇叭。「隔着这根管子，你跑一截，我听一截。都追到这儿了……你到底上岸没有？」"},
                     new[]{0,0,1},()=>CompleteRoom(5,"「好，我上车。」黄头套瘪在听筒边。第一次，打烊后的管道里没有笑声。","signal"));
             },()=>AtCircuitRoom(5)&&State.circuit.compared);
         }
@@ -221,6 +222,7 @@ namespace AfterHours
             {
                 int pipe=t.Beat(i);
                 world.ShowSoundingPipe(pipe);
+                Notify(ReturnCircuit.Pipes[pipe]+"管 · 叩响", .6f);
                 soundscape.Play(ReturnWing.Tap(pipe),pipe==0?"tool":pipe==1?"signal":"switch",.65f);
                 yield return new WaitForSeconds(.36f);
                 world.ShowSoundingPipe(-1);

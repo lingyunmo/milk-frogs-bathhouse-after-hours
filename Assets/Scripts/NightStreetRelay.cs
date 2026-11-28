@@ -29,7 +29,7 @@ namespace AfterHours
                 () => Repair(radio, .86f, () => State.collected.Add(NightStreetRelay.SeatedId), "tool"),
                 () => CanService(FieldOrder.Radio) && State.power && !State.circuit.Has(CallPath.Relay) && State.collected.Contains(NightStreetRelay.FuseId)
                     && !State.collected.Contains(NightStreetRelay.SeatedId));
-            Target(radio, "调节转接机", 0, () => OpenRepair("街外应急转接", radio,
+            Target(radio, "调节转接机", 0, () => OpenRepair(RepairActivity.Tuner, "街外应急转接", radio,
                 new[] { "Ⅰ", "Ⅱ", "Ⅲ" },
                 new[] { "天线旋钮的漆掉了。搪瓷牌上的字还在。", "呼叫旋钮响了一格。" },
                 new[] { 1, 2 }, () => Repair(radio, .76f, () =>

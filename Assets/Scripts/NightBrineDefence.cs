@@ -179,7 +179,7 @@ namespace AfterHours
                 if(echo.armoured)
                 {
                     soundscape.Play(BrineRoute.Handwheel(echo.lane/2),"signal",.88f);
-                    Notify(echo.lane==0 ? "南管在响。开南手轮，冲掉它的壳！" : "北管在响。开北手轮，冲掉它的壳！",4);
+                    Notify(echo.lane==0 ? "南管响了，有个披着硬壳的！" : "北管响了，有个披着硬壳的！",4);
                 }
                 soundscape.Play(echo.feet,"pipe-leak",.54f);
             }

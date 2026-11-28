@@ -587,10 +587,11 @@ namespace AfterHours
         internal void SaveHere()
         {
             if (Player.InHideSpot) { Notify("先从藏身处出来，再保存。"); return; }
-            if(Player.Vaulting||!Player.Body.isGrounded||Player.Crouched||
-               (hunter.Pursuing && Vector3.Distance(hunter.Position,Player.Feet)<13))
+            if (Player.Vaulting || !Player.Body.isGrounded) { Notify("落地后才能保存。"); return; }
+            if (Player.Crouched) { Notify("站起身来才能保存。"); return; }
+            if (hunter.Pursuing && Vector3.Distance(hunter.Position, Player.Feet) < 13)
             {
-                Notify("站到平稳的地方，等脚步离开再存。");
+                Notify("奶娃追上来了，暂时无法保存。");
                 return;
             }
             State.spawn=Player.Feet+Vector3.up*.06f;
