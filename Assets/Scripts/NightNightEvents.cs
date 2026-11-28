@@ -25,19 +25,19 @@ namespace AfterHours
         void BuildNightEventObjectives()
         {
             Target(NightEvents.DutyCaseTarget, "拆开值班补给箱", 1.45f, OpenDutyCase,
-                () => NightEvents.Available(State, 2) && !State.collected.Contains(NightEvents.DutyCaseKey));
+                () => NightEvents.Available(State, 2) && !State.collected.Contains(NightEvents.DutyCaseKey), motion: NightHandAction.Push);
 
             Target(NightEvents.FreightSwitch, "按下货门试铃", .85f, RingFreightBell,
-                () => NightEvents.Available(State, 3) && !State.collected.Contains(NightEvents.FreightBellKey(State.night)));
+                () => NightEvents.Available(State, 3) && !State.collected.Contains(NightEvents.FreightBellKey(State.night)), motion: NightHandAction.Touch);
             Target(NightEvents.FreightSwitch, "查看熔断的试铃开关", 0,
                 () => Notify("今晚的试铃保险片已经断了。"),
-                () => NightEvents.Available(State, 3) && State.collected.Contains(NightEvents.FreightBellKey(State.night)));
+                () => NightEvents.Available(State, 3) && State.collected.Contains(NightEvents.FreightBellKey(State.night)), motion: NightHandAction.Read);
 
             Target(NightEvents.BackupBeacon, "查看备用接应灯", 0,
                 () => Notify("指示窗还是黑的。灯座下面写着「凭回执亮灯」。"),
-                () => NightEvents.Available(State, 4) && !State.contacted);
+                () => NightEvents.Available(State, 4) && !State.contacted, motion: NightHandAction.Read);
             Target(NightEvents.BackupBeacon, "扳开备用接应灯", 1.2f, SendBackupBeacon,
-                () => NightEvents.Available(State, 4) && State.contacted && State.RescueAccess && (!State.beacon || !State.circuit.spareSignal));
+                () => NightEvents.Available(State, 4) && State.contacted && State.RescueAccess && (!State.beacon || !State.circuit.spareSignal), motion: NightHandAction.Turn);
         }
 
         void OpenDutyCase()

@@ -7,6 +7,7 @@ namespace AfterHours
     internal static class BrineInquiry
     {
         internal static readonly Rect Room = Rect.MinMaxRect(175, -8.5f, 182, -1.5f);
+        internal static readonly Vector3 Keyway = new(177.73f, 1.075f, -8.665f);
         internal static readonly Vector3 Door = new(177, 1.24f, -8.62f);
         internal static readonly Vector3 Key = new(194.55f, 1.47f, 7.66f);
         internal static readonly Vector3 Computer = new(179.5f, 1.08f, -2.39f);
@@ -83,42 +84,42 @@ namespace AfterHours
                 if (!string.IsNullOrEmpty(line)) Notify(line, 4);
             }
             Target(BrineInquiry.Door, "翻看借匙牌", .18f, () => Notify(BrineInquiry.DoorNote, 8),
-                () => At(BrineInquiryStep.Sealed));
+                () => At(BrineInquiryStep.Sealed), motion: NightHandAction.Read);
             Target(BrineInquiry.Key, "摘下监测哨铜匙", .38f, () =>
                 Advance(BrineInquiryStep.Key, BrineInquiry.Key, "pickup", "黄签背面刻着「堤口」。"),
-                () => At(BrineInquiryStep.Sealed));
-            Target(BrineInquiry.Door, "拧开监测哨门锁", .65f, () =>
+                () => At(BrineInquiryStep.Sealed), motion: NightHandAction.Take, item: NightItemId.MonitorKey);
+            Target(BrineInquiry.Keyway, "拧开监测哨门锁", .65f, () =>
                 Advance(BrineInquiryStep.Open, BrineInquiry.Door, "tool", null),
-                () => At(BrineInquiryStep.Key));
+                () => At(BrineInquiryStep.Key), motion: NightHandAction.Unlock, item: NightItemId.MonitorKey);
             Target(BrineInquiry.Computer, "掀开终端检修盖", .50f, () =>
                 Advance(BrineInquiryStep.Fault, BrineInquiry.Computer, "tool", "盖里贴着便条：「西墙那台还能拆件。——许」"),
-                () => At(BrineInquiryStep.Open));
+                () => At(BrineInquiryStep.Open), motion: NightHandAction.Push);
             Target(BrineInquiry.Recorder, "抽出备用回放板", .65f, () =>
                 Advance(BrineInquiryStep.Card, BrineInquiry.Recorder, "tool", null),
-                () => At(BrineInquiryStep.Fault));
+                () => At(BrineInquiryStep.Fault), motion: NightHandAction.Take, item: NightItemId.PlaybackCard);
             Target(BrineInquiry.Computer, "推入回放板", .66f, () =>
                 Advance(BrineInquiryStep.BoardSeated, BrineInquiry.Computer, "tool", null),
-                () => At(BrineInquiryStep.Card));
+                () => At(BrineInquiryStep.Card), motion: NightHandAction.Insert, item: NightItemId.PlaybackCard);
             Target(BrineInquiry.LiveKey, "接通现场镜头", .16f, () =>
             {
                 Emit(BrineInquiry.LiveKey, .23f, "switch");
                 world.TestMonitorLine();
-            }, () => At(BrineInquiryStep.BoardSeated));
+            }, () => At(BrineInquiryStep.BoardSeated), motion: NightHandAction.Touch);
             Target(BrineInquiry.TapeKey, "按下放像键", .18f, () =>
             {
                 Advance(BrineInquiryStep.Online, BrineInquiry.TapeKey, "switch", null);
                 world.StartMonitorTape();
-            }, () => At(BrineInquiryStep.BoardSeated));
+            }, () => At(BrineInquiryStep.BoardSeated), motion: NightHandAction.Touch);
             Target(BrineInquiry.CrewPicture, "翻看交班照", .25f, () =>
             {
                 soundscape.Play(BrineInquiry.CrewPicture, "paper", .50f);
                 world.FlipMonitorPhoto();
-            }, () => !State.detained && State.brine.stage==BrineStage.Quiet && State.brine.inquiry>=BrineInquiryStep.Open);
+            }, () => !State.detained && State.brine.stage==BrineStage.Quiet && State.brine.inquiry>=BrineInquiryStep.Open, motion: NightHandAction.Read);
             Target(BrineInquiry.Display, "翻到下一段巡检带", .18f, () =>
             {
                 soundscape.Play(BrineInquiry.Computer, "torch-click", .43f);
                 world.NextMonitorShot();
-            }, () => At(BrineInquiryStep.Online), 3.4f);
+            }, () => At(BrineInquiryStep.Online), 3.4f, motion: NightHandAction.Touch);
         }
     }
 }

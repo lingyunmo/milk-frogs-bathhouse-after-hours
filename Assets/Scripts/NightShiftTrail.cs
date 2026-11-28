@@ -15,6 +15,7 @@ namespace AfterHours
     internal static class NightShiftTrail
     {
         internal static readonly Vector3 Cabinet = new(194, .94f, 23);
+        internal static Vector3 ReturnKeyway => Cabinet + new Vector3(-.25f, .052f, -.18f);
         internal static Vector3 StaffKey => Cabinet + new Vector3(.21f, .008f, -.17f);
         internal static readonly Vector3 UplinkKey = new(-9.30f, 8.10f, 18.03f);
         internal static readonly Vector3 Laundry = new(33.95f, 1.04f, 38.64f);
@@ -23,7 +24,7 @@ namespace AfterHours
         internal static readonly Vector3 SealDesk = new(294.85f, .86f, -5.53f);
         internal static readonly (FieldOrder Order, Vector3 At)[] Stations =
         {
-            (FieldOrder.Drain, new(8.66f, 4.72f, 4.18f)),
+            (FieldOrder.Drain, new(8.66f, 5.042f, 4.10f)),
             (FieldOrder.Lights, NightDispatch.Receiver),
             (FieldOrder.Barrier, NightDispatch.LoadDepot + new Vector3(.74f, .90f, 0)),
             (FieldOrder.Ledger, StaffDesk),
@@ -65,21 +66,23 @@ namespace AfterHours
         };
         internal static (string action, string place) Next(NightState s)
         {
-            if (!s.collected.Contains("key-linen")) return (s.torch ? "看看长凳上的白布结" : "去更衣长凳拿手电","二楼 · 更衣室");
-            if (!DoorUsed(s,"key-linen")) return ("打开毛巾库","二楼 · 毛巾库");
-            if (!s.Drained) return ("翻看架上的交班簿","二楼 · 毛巾库");
-            if (!CabinetOpen(s)) return ("接手街灯或路障的抢修","一楼 · 前台　／　街边泵房");
-            if (!s.story.exchanged) return ("到交接柜归还毛巾库钥匙","东堤 · 水文站交接柜");
-            if (!s.collected.Contains("key-staff")) return ("取走柜里的早班匙","东堤 · 水文站交接柜");
-            if (!DoorUsed(s,"key-staff")) return ("打开值班室","主楼三层 · 值班室");
-            if (!s.story.ledger) return ("翻查早班簿","主楼三层 · 值班室");
-            if (!s.collected.Contains("key-uplink")) return ("收起簿子旁的钥匙","主楼三层 · 值班室");
-            if (!DoorUsed(s,"key-uplink")) return ("打开弱电间","主楼三层 · 弱电间");
-            if (!s.contacted) return ("查看值班电工的联络单","主楼三层 · 弱电间");
-            if (!s.survey.ReportReady) return ("到水文站查当夜水位","水文站 · 器材台");
-            if (!s.survey.archive) return ("到照相馆查旧站牌的合影","旧照相馆 · 印相台");
-            if (s.RoadSurveyComplete) return ("对照相片校正接应板", "街尾 · 反光接应板");
-            return !s.dispatch.AllRunning ? ("接手街灯抢修","一楼 · 前台电台") : ("接手桥杆抢修","街边泵房 · 绞盘交班牌");
+            if (!DoorUsed(s,"key-linen"))
+                return ("找找今晚留下的东西", "更衣室的长凳　／　库房门上的布条　／　前台招领处");
+            if (!s.Drained)
+                return ("水从哪儿漫上来的？", "毛巾库　／　二楼水槽　／　地下泵房");
+            if (!CabinetOpen(s))
+                return ("交接柜等一张抢修回执", "街灯、桥杆任选一项 · 前台和街边都有动静");
+            if (!s.story.exchanged || !s.story.ledger)
+                return ("谁接过这一班？", "东堤的钥匙柜　／　三楼值班室　／　后巷洗衣店");
+            if (!s.contacted)
+                return ("浴场外还有人值夜吗？", "弱电间　／　街外值守点　／　维修站");
+            if (!s.survey.ReportReady)
+                return ("司机认不准今晚的水位", "水文站的测艇　／　沿堤的洪痕　／　照相馆");
+            if (!s.survey.archive)
+                return ("哪块才是当年的站牌？", "旧照相馆　／　守闸宿舍　／　闸井房的值班记录");
+            if (!s.dispatch.RoadReady)
+                return ("车要过桥，灯和桥杆都得好", s.dispatch.AllRunning ? "街边泵房　／　桥头" : "前台的电台　／　街区四角");
+            return ("老照片里的站牌还在吗？", "石桥路的站牌　／　照相馆　／　守闸宿舍");
         }
 
         internal static bool Has(NightState s, NightItemId id) => s.collected.Contains(id.ToString());
@@ -102,47 +105,24 @@ namespace AfterHours
             foreach (var station in NightShiftTrail.Stations)
             {
                 var order = station.Order;
-                bool Offered() => !State.detained && !State.beacon && NightShiftTrail.Offered(State,order) && !NightFieldOrders.Done(order,State);
-                Target(station.At, "接取" + NightFieldOrders.Name(order), .85f, () =>
-                {
-                    if (!Offered() || State.dispatch.orderHeld) return;
-                    var job = State.dispatch;
-                    if (!job.accepted) job.leakPattern = UnityEngine.Random.Range(0,8);
-                    job.accepted = job.orderHeld = true;
-                    job.tracked = order;
-                    job.docket |= 1 << (int)order;
-                    Emit(station.At, .32f, order == FieldOrder.Lights ? "signal" : "paper");
-                    hud.ReceiveDispatch();
-                    string message = order switch
-                    {
-                        FieldOrder.Drain => "交班簿上有两行油笔字：「三路回水管还有漏点。备用排水泵等二楼水槽修好再开。」",
-                        FieldOrder.Lights => "「四个角都黑了。哪盏先亮，我就往哪边开。」",
-                        FieldOrder.Barrier => "泵工留字：「桥杆少块配重。东西在我这儿，今天没搬成。」",
-                        FieldOrder.Ledger => "早班簿夹着半张复写纸：十二人。收洗数那一角撕了。另一联送过后巷。",
-                        FieldOrder.Radio => "耳机里两声忙音。老电工留字：线断了还可以用街尾的天线。",
-                        FieldOrder.Survey => "司机：「我不敢凭肉眼过桥。三段水深，还有堤上那三处水痕，给我留个准数。」",
-                        FieldOrder.Archive when State.survey.HasSites => "相袋背面：「三张都收齐了。看片灯还放在守闸宿舍。」",
-                        _ => "相袋背面：「两个站牌都写着石桥。拍旧址那天，我在取景的地方钉了铜钉。」"
-                    };
-                    Notify(message,6.5f);
-                    world.Refresh();
-                    SaveProgress();
-                }, () => Offered() && !State.dispatch.orderHeld);
+                var sheet = Target(station.At, "查看" + NightFieldOrders.Name(order), 0,
+                    () => OpenOrderOffer(order, station.At), () => OrderAvailable(order), motion: NightHandAction.Read);
+                sheet.Immediate = true;
                 Target(station.At, "当前不可接取", 0, () => Notify("先办完手里的" + NightFieldOrders.Name(State.dispatch.tracked)),
                     () => !State.detained && State.dispatch.orderHeld && State.dispatch.tracked != order && !NightFieldOrders.Done(order, State));
             }
 
-            Target(NightShiftTrail.Cabinet + Vector3.back*.24f, "插回毛巾库钥匙", .85f, () =>
+            Target(NightShiftTrail.ReturnKeyway, "插回毛巾库钥匙", .85f, () =>
             {
                 State.story.exchanged = true;
                 Emit(NightShiftTrail.Cabinet,.55f,"switch");
                 world.Refresh();
                 Notify("旧匙卡在锁芯里。旁边那把刻着「三楼早班」。");
                 SaveProgress();
-            }, () => !State.detained && NightShiftTrail.CabinetOpen(State) && !State.story.exchanged);
+            }, () => !State.detained && NightShiftTrail.CabinetOpen(State) && !State.story.exchanged, motion: NightHandAction.Insert, item: NightItemId.LinenKey);
             Target(NightShiftTrail.StaffDesk,"核对交班簿",0,()=>OpenRepair(RepairActivity.Ledger, "收洗数 · 七月十七",NightShiftTrail.StaffDesk,
                 new[]{"十二条","十三条","十四条"},new[]{"入册十二人。后巷的实收联上，当夜过秤几条？"},new[]{1},
-                ()=>{ State.story.ledger=true; SaveProgress(); }),()=>WorkingOn(FieldOrder.Ledger) && State.story.receipt);
+                ()=>{ State.story.ledger=true; SaveProgress(); }),()=>WorkingOn(FieldOrder.Ledger) && State.story.receipt, motion: NightHandAction.Read);
             for (int i=0; i<NightShiftTrail.Papers.Length; i++)
             {
                 int index=i;
@@ -161,7 +141,7 @@ namespace AfterHours
                     1 => State.Drained,
                     2 or 3 => State.survey.ReportReady,
                     _ => false
-                }));
+                }), motion: NightHandAction.Read);
             }
             void Choice(Vector3 at,string label,WitnessChoice choice) => Target(at,label,1.5f,()=>
             {
@@ -169,7 +149,9 @@ namespace AfterHours
                 Emit(at,.7f,choice==WitnessChoice.Broadcast?"signal":"paper");
                 Notify(choice==WitnessChoice.Broadcast ? "频道里，有人把她的名字又念了一遍。" : "封口的火漆凝住了。");
                 SaveProgress();
-            },()=>!State.detained && NightShiftTrail.CanTestify(State));
+            },()=>!State.detained && NightShiftTrail.CanTestify(State),
+                motion: choice == WitnessChoice.Broadcast ? NightHandAction.Radio : NightHandAction.Place,
+                item: choice == WitnessChoice.Seal ? NightItemId.Print : null);
             Choice(NightShiftTrail.VoiceDesk,"播出原名 · 袁素琴",WitnessChoice.Broadcast);
             Choice(NightShiftTrail.SealDesk,"封存原片 · 交给早班",WitnessChoice.Seal);
         }
@@ -189,15 +171,15 @@ namespace AfterHours
             world.Refresh();
             string next = job.tracked switch
             {
-                FieldOrder.Drain => "前台传来一声电铃。泵房的交班灯也亮了。",
-                FieldOrder.Barrier or FieldOrder.Lights when !s.story.exchanged => "电台：东堤水文站，交接柜门已开。请带原匙交班。",
+                FieldOrder.Drain => "前台响了铃，泵房的交班灯也亮了。街灯和桥杆，先修好一项就能开交接柜。",
+                FieldOrder.Barrier or FieldOrder.Lights when !s.story.exchanged => "水文站回话：「收到一张了，柜门开了。」",
                 FieldOrder.Ledger => "纸页滑开，一把缠胶布的钥匙掉在桌上。",
-                FieldOrder.Radio => "司机问：水退到哪一级了？我只认东堤站送来的水尺。",
-                FieldOrder.Survey => "司机：堤上两块都是老站牌。暗房有旧址合影，帮我认认当年的接应板。",
-                FieldOrder.Archive => "相片别急着收。印相师傅习惯把方向记在背面。",
-                _ => NightShiftTrail.Next(s).action
+                FieldOrder.Radio => "司机：「桥墩上有道黑水印。底下到底有多深，岸上可看不出来。」",
+                FieldOrder.Survey => "司机：「水深够了。可堤上两块牌子都写着石桥，哪块才是老站？」",
+                FieldOrder.Archive => "相片显出人影，纸角留着一行铅笔字。",
+                _ => ""
             };
-            Notify("办结"+NightFieldOrders.Name(job.tracked)+"　"+next,7);
+            Notify("办结"+NightFieldOrders.Name(job.tracked)+(next.Length == 0 ? "" : "　"+next),7);
         }
     }
     internal sealed partial class NightWorld
@@ -219,7 +201,7 @@ namespace AfterHours
             shiftCabinetHinge.position=at+new Vector3(-.48f,.245f,-.292f);
             Box("交接柜门",shiftCabinetHinge.position+Vector3.right*.476f,new(.95f,.51f,.037f),paintedIron,shiftCabinetHinge);
             Box("柜门铜拉手",shiftCabinetHinge.position+new Vector3(.83f,0,-.035f),new(.055f,.13f,.06f),brass,shiftCabinetHinge);
-            var lockAt=at+new Vector3(-.25f,.027f,-.18f);
+            var lockAt = NightShiftTrail.ReturnKeyway - Vector3.up * .025f;
             var barrel=Shape("还匙锁芯",PrimitiveType.Cylinder,lockAt,new(.12f,.025f,.12f),brass,Vector3.zero);
             barrel.GetComponent<Collider>().enabled=false;
             Box("锁芯匙槽",lockAt+Vector3.up*.026f,new(.037f,.003f,.009f),steel);

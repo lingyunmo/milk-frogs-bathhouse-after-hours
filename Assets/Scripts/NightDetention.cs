@@ -115,7 +115,7 @@ namespace AfterHours
                 game.Target(point + Vector3.forward * (.13f * inward), "拨动卡簧锁", 0, game.OpenDetentionLock,
                     () => NightDetention.Locks(site.Room, game.State) &&
                         Mathf.Abs(game.Player.Feet.y - door.Position.y) < .65f &&
-                        (game.Player.Feet.z - door.Position.z) * inward > .05f, 1.8f);
+                        (game.Player.Feet.z - door.Position.z) * inward > .05f, 1.8f, motion: NightHandAction.Turn);
             }
 
             // These passages are open in ordinary play. The active holding room closes both exits.

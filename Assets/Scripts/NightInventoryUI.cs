@@ -164,7 +164,7 @@ namespace AfterHours
 
             var action = Act(details, item.ActionLabel, () =>
             {
-                if (game.UseInventoryItem(item.Id) && item.Id==NightItemId.Counterweight) { CloseInventory(); return; }
+                if (game.UseInventoryItem(item.Id) && game.HandlingItem) { game.SetScreen(NightScreen.Play); return; }
                 RefreshInventory(true);
             }, "sheet-action sheet-action--primary serif inventory-use", "inventory-use");
             action.SetEnabled(item.CanUse);

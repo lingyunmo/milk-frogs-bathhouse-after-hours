@@ -109,12 +109,14 @@ namespace AfterHours
             fill.intensity = .38f;
             fill.cullingMask = 1 << ViewModelLayer;
             heldTorch.SetParent(mount, false);
+            heldTorch.SetLocalPositionAndRotation(new Vector3(.23f, -.305f, .625f), Quaternion.Euler(4, -9, -13));
             SetTorchVisible(false);
         }
 
         internal void SetTorchVisible(bool visible)
         {
-            if (handsCamera) handsCamera.enabled = visible && !InHideSpot;
+            equipmentRequested = visible;
+            RefreshHandCamera();
         }
 
         internal void ApplyPreferences(NightPreferences preferences)

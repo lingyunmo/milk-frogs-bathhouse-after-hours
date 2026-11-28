@@ -55,6 +55,15 @@ namespace AfterHours
 
         IEnumerator VerifyWithPreview()
         {
+            var cli = Environment.GetCommandLineArgs();
+            int hands = Array.IndexOf(cli, "-hands-review");
+            if (hands >= 0 && hands + 1 < cli.Length)
+            {
+                var hud = (NightInterface)typeof(NightGame).GetField("hud", Flags).GetValue(game);
+                var handsRun = ReviewFieldHands(cli[hands + 1], hud);
+                while (handsRun.MoveNext()) yield return handsRun.Current;
+                yield break;
+            }
             var fronts=AfterHoursFrontSmoke.Verify(game);
             while(fronts.MoveNext()) yield return fronts.Current;
             AfterHoursBlastSmoke.Verify(game);
@@ -62,7 +71,8 @@ namespace AfterHours
             AfterHoursStreetDamageSmoke.Verify(game);
             AfterHoursIndoorResponseSmoke.Verify(game);
             AfterHoursBrineRadiationSmoke.Verify(game);
-            Check();
+            var route = Check();
+            while (route.MoveNext()) yield return route.Current;
             var args=Environment.GetCommandLineArgs();
             int at=Array.IndexOf(args,"-brine-preview");
             if(at<0 || at+1>=args.Length) yield break;
@@ -168,7 +178,7 @@ namespace AfterHours
             s.survey.soundings=3; s.rescueTime=0;
             s.collected.Add("key-uplink"); s.collected.Add("key-uplink-used");
         }
-        void Check()
+        IEnumerator Check()
         {
             Need((int)Ticket.Return==5 && NightTickets.Book.Skip(4).Take(3).Select(p=>p.Id)
                 .SequenceEqual(new[]{Ticket.CoreCargo,Ticket.Overrun,Ticket.NuclearEscape}),"Ticket order or old bits changed");
@@ -207,7 +217,19 @@ namespace AfterHours
                 code.Add(Array.IndexOf(BrineRoute.Symbols,(forward?word[0]:word[1]).ToString()));
                 edge=forward?mark.Right:mark.Left; used.Add(i);
             }
+            var shutter = GameObject.Find("保温闸门").transform;
+            float closedX = shutter.position.x;
             Enter(code.ToArray());
+            bool travelled = false;
+            float timeout = Time.realtimeSinceStartup + 4f;
+            while (closedX - shutter.position.x < 2.15f && Time.realtimeSinceStartup < timeout)
+            {
+                float travel = closedX - shutter.position.x;
+                if (travel > .04f && travel < 2f) travelled = true;
+                yield return null;
+            }
+            Need(travelled && closedX - shutter.position.x > 2.15f && shutter.gameObject.activeInHierarchy,
+                "Vault shutter did not slide into its pocket");
             Physics.SyncTransforms();
             Need(!Physics.Raycast(new Vector3(268,1,9),Vector3.forward,1.4f),"Unlocked door blocks passage");
             Use(Target("提起试验核聚变样芯"),new Vector3(270,.07f,14.25f));
@@ -219,6 +241,12 @@ namespace AfterHours
             Use(Target("部署样芯 · 封锁车道"),new Vector3(274.1f,.07f,-30.5f)); Enter(0);
             Need(game.RepairView==null && s.CanBoard && s.brine.stage==BrineStage.Carrying,"Cancel committed the route");
             Use(Target("部署样芯 · 封锁车道"),new Vector3(274.1f,.07f,-30.5f)); Enter(1);
+            Need(game.HandlingItem && !s.brine.arming && s.CanBoard, "The route committed before the hands seated the sample");
+            Call("AdvancePlacement", .40f);
+            game.SetScreen(NightScreen.Pause); game.SetScreen(NightScreen.Play);
+            Need(!game.HandlingItem && !s.brine.arming && s.brine.stage==BrineStage.Carrying, "Interrupted deployment spent the sample");
+            Use(Target("部署样芯 · 封锁车道"),new Vector3(274.1f,.07f,-30.5f)); Enter(1);
+            Call("AdvancePlacement", 1.26f);
             Need(!Target("部署样芯 · 封锁车道").Available(),"Committed core still offers to cancel deployment");
             Need(!s.CanBoard && !s.beacon && !Target("登上救援车").Available() && !game.CanObserveLive,"Bus/observer remained available");
             var handle=GameObject.Find("胶木横握把").GetComponent<Renderer>();

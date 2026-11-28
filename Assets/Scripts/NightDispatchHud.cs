@@ -16,6 +16,8 @@ namespace AfterHours
 
         void BuildDispatchHud(VisualElement layer)
         {
+            orderSheet = null;
+            drawnOffer = null;
             dispatchStrip = Area(layer, "station-strip");
             for (int i = 0; i < stationMeters.Length; i++)
             {
@@ -85,19 +87,26 @@ namespace AfterHours
                 if (!done)
                 {
                     var lead = NightFieldOrders.Direction(order, state);
-                    string note = order == FieldOrder.Drain && !(state.power && state.sinkStage == 2)
-                        ? lead.place + "　／　备用排水泵接二楼水槽"
-                        : order == FieldOrder.Radio && state.power && state.annexIsolated && !state.annexRelay
-                            ? lead.place + "　／　副楼中继机也可转接"
-                            : order == FieldOrder.Lights ? "机位已标在街区地图上" : lead.place;
-                    Type(copy, lead.action + "　·　" + note, "order-note");
+                    Type(copy, lead.action + "　·　" + lead.place, "order-note");
+                    Type(copy, NightFieldOrders.Terms(order), "order-note");
                 }
                 if (done && order == FieldOrder.Drain)
-                    Type(copy,"检修签　回水阀"+(state.dispatch.sealedLines==7?"已验":"待验")+"　地下泵"+(state.pump?"已验":"待验"),"order-note");
+                {
+                    string signed = state.pump && state.dispatch.sealedLines == 7 ? "地下泵、回水阀" :
+                        state.pump ? "地下泵" : "回水阀";
+                    Type(copy,"排水回执　" + signed, "order-note");
+                }
                 if (done && order == FieldOrder.Radio)
                 {
-                    string Check(CallPath path) => state.circuit.Has(path) ? " ✓" : " ○";
-                    Type(copy,"通话签　前台"+Check(CallPath.FrontDesk)+"　转接"+Check(CallPath.Relay)+"　天线"+Check(CallPath.Aerial),"order-note");
+                    string signed = "";
+                    void Sign(CallPath path, string name)
+                    {
+                        if (state.circuit.Has(path)) signed += signed.Length == 0 ? name : "、" + name;
+                    }
+                    Sign(CallPath.FrontDesk, "前台");
+                    Sign(CallPath.Relay, "街外转接");
+                    Sign(CallPath.Aerial, "天线");
+                    Type(copy, signed.Length == 0 ? "司机已回话" : "通话回执　" + signed, "order-note");
                 }
                 Type(row, done ? "完工" : "手头工单", "order-stamp");
                 row.EnableInClassList("order-entry--tracked", !done && selected == order);
@@ -110,6 +119,7 @@ namespace AfterHours
         void TickDispatchHud()
         {
             var state = game.State;
+            TickOrderOffer();
             TickSurveyHud();
             var job = state.dispatch;
             bool show = job.orderHeld && job.tracked == FieldOrder.Lights && !state.detained && !state.beacon;

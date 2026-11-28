@@ -116,11 +116,16 @@ namespace AfterHours
 
     internal sealed class NightTarget
     {
+        internal const float LiftGrip = .37f;
         internal Vector3 Position;
         internal string Label;
         // Additional height above the physical interaction point that can receive the reticle.
         internal float AimHeight;
         internal float Hold;
+        internal NightHandAction Motion;
+        internal NightItemId? Item;
+        internal Vector3? HandPoint;
+        internal bool Immediate;
         internal float Radius=2.15f;
         internal Func<bool> Available;
         internal Action Use;

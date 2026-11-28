@@ -413,7 +413,7 @@ namespace AfterHours
                 paint.fillColor=new Color(.60f,.94f,.83f); paint.Fill();
             }
             if (watch != null) DrawObserverRoute(paint, floor);
-            if (watch == null && game.State.dispatch.orderHeld)
+            if (!small && watch == null && game.State.dispatch.orderHeld)
             {
                 var job = game.State.dispatch;
                 if (street && job.tracked == FieldOrder.Lights)
@@ -445,7 +445,7 @@ namespace AfterHours
                 void MarkJob(Vector3 at)
                 {
                     Vector2 c = Point(at.x, at.z);
-                    float r = small ? 4 : 6;
+                    const float r = 6;
                     paint.BeginPath();
                     paint.MoveTo(c + Vector2.up * r);
                     paint.LineTo(c + Vector2.right * r);

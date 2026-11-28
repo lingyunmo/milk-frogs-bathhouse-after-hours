@@ -26,7 +26,9 @@
 
 **节奏。** 行程由街区奔走、负重、维修、操艇、显影、比对账簿和复拍旧址组成。用时只在结算时统计，常规和备用接应灯都按车辆实际驶入时间放行。首玩二十至三十分钟是设计目标，需盲测计时。详见[七月十七日交班记录](shift-trail.md)。
 
-**交互参考。** 电台长按接单，离开电台时只留当前目标；相机用场景中的两个参照点判定构图；设备操作失败会给追逐者留下声源。这三处分别借鉴了局内接单、实景取景与追逃中的校准风险。 [《三角洲行动》局内接单实录](https://www.bilibili.com/video/BV1GFk9B3E7s/?t=371) · [《原神》画外旅照取景记录](https://www.hoyolab.com/article/4195324) · [《第五人格》作曲家交互说明](https://www.identityvgame.com/en/news/announcement/20221201/35288_1055755.html)
+[第一人称交互实录（约 12 秒，无声）](./field-interactions.mp4)展示毛巾库开锁、翻阅和签收排水单，以及从取样台提起交运匣、把它装进东堤底座。
+
+**交互参考。** 在交接簿或电台前按 F 查看委托，松开后再长按 F 签收，离开后保留所接工单；相机用场景中的两个参照点判定构图；设备操作失败会给追逐者留下声源。这三处分别借鉴了局内接单、实景取景与追逃中的校准风险。 [《三角洲行动》局内接单实录](https://www.bilibili.com/video/BV1GFk9B3E7s/?t=371) · [《原神》画外旅照取景记录](https://www.hoyolab.com/article/4195324) · [《第五人格》作曲家交互说明](https://www.identityvgame.com/en/news/announcement/20221201/35288_1055755.html)
 
 [遥测台实机画面](river-survey-launch.jpg) · [洪痕取景实机画面](river-survey-finder.jpg)
 

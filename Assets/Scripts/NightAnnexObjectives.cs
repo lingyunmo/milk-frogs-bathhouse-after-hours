@@ -17,14 +17,14 @@ namespace AfterHours
             {
                 State.annexIsolated = true;
                 Notify("啪的一声。墙里的滋滋声停了。", 6);
-            }, "switch"), () => !State.annexIsolated);
-            Target(isolation, "检查隔离开关", 0, () => Notify("扳柄落到底了。"), () => State.annexIsolated);
+            }, "switch"), () => !State.annexIsolated, motion: NightHandAction.Turn);
+            Target(isolation, "检查隔离开关", 0, () => Notify("扳柄落到底了。"), () => State.annexIsolated, motion: NightHandAction.Read);
 
             Vector3 diagram = NightAnnexLayout.WiringPlan;
             Supply(AnnexDiagramId, diagram, "查看外线接线图", "外线接线图 · B 查看",
-                () => Notify(AnnexDiagramText, 8), "paper");
+                () => Notify(AnnexDiagramText, 8), "paper", NightItemId.AnnexDiagram);
             Target(diagram, "重看外线接线图", 0, () => Notify(AnnexDiagramText, 8),
-                () => State.collected.Contains(AnnexDiagramId));
+                () => State.collected.Contains(AnnexDiagramId), motion: NightHandAction.Read);
 
             Vector3 relay = NightAnnexLayout.RelayConsole;
             Target(relay, "检查中继机", 0, () =>
@@ -32,7 +32,7 @@ namespace AfterHours
                 if (!State.power) Notify("灯珠是冷的，楼下听不见机声。", 6);
                 else if (!State.annexIsolated) Notify("表针贴着红线不动。封条上印着「二层机修」。", 6);
                 else Notify("端子只剩三个钉眼。盖内印着「原图留档」。", 6);
-            }, () => !State.annexRelay && !CanWireAnnex());
+            }, () => !State.annexRelay && !CanWireAnnex(), motion: NightHandAction.Touch);
             Target(relay, "接通外线旁路", 0, () => OpenRepair(RepairActivity.RelayWiring, "中继机旁路", relay,
                 new[] { "Ⅰ", "Ⅱ", "Ⅲ" },
                 new[] { "屏蔽线的铜辫散开了。", "线路一端还有压痕。", "通报线只剩短短一截。" },
@@ -40,8 +40,8 @@ namespace AfterHours
                 {
                     State.annexRelay = true;
                     Notify("送话灯亮了。听筒里有人清了清嗓子。", 7);
-                }, "signal")), CanWireAnnex);
-            Target(relay, "查看中继状态", 0, () => Notify("机柜里传出均匀的嗡声。"), () => State.annexRelay);
+                }, "signal")), CanWireAnnex, motion: NightHandAction.Repair);
+            Target(relay, "查看中继状态", 0, () => Notify("机柜里传出均匀的嗡声。"), () => State.annexRelay, motion: NightHandAction.Read);
         }
 
         bool CanWireAnnex() => State.power && State.annexIsolated &&

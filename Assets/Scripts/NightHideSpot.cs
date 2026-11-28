@@ -17,7 +17,7 @@ namespace AfterHours
             var outward = mouth - seat;
             Yaw = Mathf.Atan2(outward.x, outward.z) * Mathf.Rad2Deg;
             Door = door;
-            Leave = new NightTarget { Label = exit };
+            Leave = new NightTarget { Label = exit, Position = mouth + Vector3.up * eyeHeight, Motion = NightHandAction.Push };
         }
 
         internal void Swing(float t)
@@ -40,7 +40,7 @@ namespace AfterHours
                 var entry = game.Target(touch, enter, 0, () => game.Player.EnterHideSpot(game,spot),
                     () => !game.State.detained && !game.Player.InHideSpot && !game.Player.CarryingLoad &&
                         (game.Player.Feet-mouth).sqrMagnitude < 2.4f*2.4f &&
-                        Vector3.Dot(game.Player.Feet-seat, (mouth-seat).normalized) > .32f, 2.55f);
+                        Vector3.Dot(game.Player.Feet-seat, (mouth-seat).normalized) > .32f, 2.55f, motion: NightHandAction.Push);
                 entry.AimHeight = mouth.y + 1.50f - touch.y;
             }
 

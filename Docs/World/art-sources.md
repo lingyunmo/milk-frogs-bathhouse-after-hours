@@ -198,3 +198,8 @@ Use case: historical-scene. Landscape 3:2 single analog vernacular photograph, p
 旧脱水车间沿用场内湿砖、抹灰和老钢件。云冠的体积纹理与尘带噪声由 `Tools/bake_brine_cloud.py` 烘焙，Unity 导入为三维纹理。回流炮表盘、监测哨的两块危险标牌和受击盐水由本作制作。巡检录像逐段呈现游戏里的四处外墙。东堤人声与现场拟音的来源、触发场合及录音方式见[东堤应急广播与现场音](../../ArtSource/EastGateAudio.md)。
 
 监测哨与东闸悬挂同一张夜班合影。此图为本作生成的原创美术，三名工人、第四把椅子和帽子为虚构剧情道具。四段巡检带的底片在 Unity 实景内用固定机位分别拍摄，存于 `Resources/EastTape`。潮返者使用共用的三维蒙皮，工装、靴与面部取自本作已有的潮返者原画。
+
+## 第一人称值班手套与手持道具
+
+- 五指手套改编自 Godot XR Tools 的 [Hand_Glove_R.gltf](https://github.com/GodotVR/godot-xr-tools/blob/6c6189bdfcdf855052ef1aeb9f3e0ec4c7a7eb60/addons/godot-xr-tools/hands/model/Hand_Glove_R.gltf)。源模型的 glTF 资产头标注 CC0 Public Domain。游戏重新烘焙了抓握、掐握、按压三个手势，增加工作服袖口、缝边及场景布料材质。
+- 钥匙、回放板、签收铅笔和交运匣使用本项目制作的网格。手持手电、配重和背包物资沿用对应的原物与贴图。

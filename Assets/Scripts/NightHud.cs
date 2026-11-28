@@ -886,7 +886,7 @@ namespace AfterHours
             }
             var keys = Area(repairSlot, "repair-keys");
             Keys(keys, "A / D", "切换");
-            Keys(keys, "空格", current.ConfirmLabel);
+            Keys(keys, NightGame.InteractKey.ToString(), current.ConfirmLabel);
             Keys(keys, "Esc", current.ExitLabel);
         }
 
@@ -935,7 +935,8 @@ namespace AfterHours
             Visible(mapHousing, !reading);
             Visible(equipmentHousing, !reading);
             bool received = now < dispatchHeardUntil;
-            Visible(objectiveBlock, !busy);
+            bool needsAttention = state.detained || state.brine.Committed || localInquiry || state.dispatch.orderHeld;
+            Visible(objectiveBlock, !busy && !game.HandlingItem && (needsAttention || received || now - objectiveSince < 8f));
             Visible(brineVitals,state.brine.Live);
             TickBrineRadiationHud(state.brine);
             Visible(brineSlot,state.brine.Live); Visible(stoneSlot,!state.brine.Live && !state.dispatch.carrying);
@@ -1006,11 +1007,12 @@ namespace AfterHours
 
             var focus = game.Focus;
             var repair = game.RepairView;
-            Visible(reticle, !busy);
+            Visible(reticle, !busy && !game.HandlingItem && (!game.TouchingTarget || game.Hold > 0));
             reticle.Set(focus != null, game.Hold);
             reticle.Tick();
-            Visible(prompt, focus != null && !busy);
-            if (focus != null && !busy)
+            bool showPrompt = focus != null && !busy && !game.TouchingTarget && !game.HandlingItem;
+            Visible(prompt, showPrompt);
+            if (showPrompt)
             {
                 Copy(promptText, focus.Label);
                 Visible(promptHold, focus.Hold > 0 && game.Hold <= 0);

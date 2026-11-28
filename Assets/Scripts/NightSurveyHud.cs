@@ -46,7 +46,7 @@ namespace AfterHours
             for (int i=0;i<valves.Length;i++) valves[i] = Type(bank,"","weir-valve");
             flowHold = new Meter(gateBoard,"station-track","station-fill");
             gateAction = Type(gateBoard,"","finder-hint");
-            lightBox=Area(layer,"contact-table");
+            lightBox=Area(layer,"contact-table contact-workbench");
             var glass=Area(lightBox,"splice-glass");
             for(int i=0;i<3;i++)
             {
@@ -124,6 +124,7 @@ namespace AfterHours
                 }
             }
             Visible(contactTable,game.Processing || game.AlbumOpen);
+            contactTable.EnableInClassList("contact-workbench",game.Processing);
             if (game.Processing || game.AlbumOpen)
             {
                 int sheet = game.Processing ? state.survey.sheets : game.AlbumSheet;

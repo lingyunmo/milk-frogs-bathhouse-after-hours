@@ -69,7 +69,7 @@ namespace AfterHours
         internal float Bearing { get; private set; }
         internal float Reception => Mathf.Clamp01(1f - Mathf.Abs(Mathf.DeltaAngle(Bearing, RadioHeading)) / 62f);
         internal float ChannelLock { get; private set; }
-        internal bool WorkingDispatch => ActiveGenerator >= 0 || Winding || Tuning || Processing || AlbumOpen || Sluicing || Splicing || Piloting;
+        internal bool WorkingDispatch => OrderOffer.HasValue || ActiveGenerator >= 0 || Winding || Tuning || Processing || AlbumOpen || Sluicing || Splicing || Piloting;
         static float RadioHeading => Quaternion.LookRotation(NightEvents.BackupBeacon - NightDispatch.ReceiverDish).eulerAngles.y;
         float nextRattle, workingTime, tunerClick, radioCallIn;
         NightTarget loadTarget;
@@ -83,15 +83,15 @@ namespace AfterHours
             {
                 int i = slot;
                 Target(NightDispatch.Panel(i), "校准机组 · " + NightDispatch.Stations[i].Name, .5f, () => StartGenerator(i),
-                    () => WorkingOn(FieldOrder.Lights) && State.dispatch.steps[i] < NightDispatch.Contacts);
+                    () => WorkingOn(FieldOrder.Lights) && State.dispatch.steps[i] < NightDispatch.Contacts, motion: NightHandAction.Repair);
             }
             loadTarget = Target(NightDispatch.LoadDepot + Vector3.up * .34f, "背起绞盘配重", .85f, PickUpLoad,
-                () => WorkingOn(FieldOrder.Barrier) && !State.dispatch.delivered && !State.dispatch.carrying);
-            Target(NightDispatch.Winch, "挂上配重", 1.15f, DeliverLoad, () => WorkingOn(FieldOrder.Barrier) && State.dispatch.carrying);
+                () => WorkingOn(FieldOrder.Barrier) && !State.dispatch.delivered && !State.dispatch.carrying, motion: NightHandAction.Haul, item: NightItemId.Counterweight);
+            Target(NightDispatch.Winch, "挂上配重", 1.15f, DeliverLoad, () => WorkingOn(FieldOrder.Barrier) && State.dispatch.carrying, motion: NightHandAction.Place, item: NightItemId.Counterweight);
             Target(NightDispatch.Winch, "握住绞盘曲柄", .5f, StartWinch,
-                () => WorkingOn(FieldOrder.Barrier) && State.dispatch.delivered && State.dispatch.teeth < NightDispatch.Teeth);
+                () => WorkingOn(FieldOrder.Barrier) && State.dispatch.delivered && State.dispatch.teeth < NightDispatch.Teeth, motion: NightHandAction.Turn);
             Target(NightDispatch.ReceiverDish, "转动维修站定向天线", .6f, StartTuning,
-                () => CanService(FieldOrder.Radio) && State.power && State.annexIsolated && !State.circuit.Has(CallPath.Aerial));
+                () => CanService(FieldOrder.Radio) && State.power && State.annexIsolated && !State.circuit.Has(CallPath.Aerial), motion: NightHandAction.Turn);
         }
 
         internal bool WorkingOn(FieldOrder order) =>
@@ -106,6 +106,7 @@ namespace AfterHours
 
         internal void CloseDispatch()
         {
+            CloseOrderOffer();
             if (Winding) world.SetBarrierLift(State.dispatch.teeth);
             ResetSurveyTools();
             ActiveGenerator = -1;
@@ -117,6 +118,7 @@ namespace AfterHours
         {
             int i = ActiveGenerator;
             if (i < 0 || !WorkingOn(FieldOrder.Lights)) return;
+            Player.PlayHandBeat(NightHandAction.Push, NightDispatch.Panel(i));
             var job = State.dispatch;
             job.steps[i] = Mathf.Clamp(job.steps[i] + (hit ? 1 : -1), 0, NightDispatch.Contacts);
             var site = NightDispatch.Approach(i);
@@ -133,7 +135,8 @@ namespace AfterHours
 
         void TickDispatchWork(float dt)
         {
-            if (ActiveGenerator >= 0)
+            if (OrderOffer.HasValue) AdvanceOrderOffer(Input.GetKey(InteractKey), dt);
+            else if (ActiveGenerator >= 0)
             {
                 workingTime += dt;
                 if ((nextRattle -= dt) <= 0)
@@ -184,12 +187,17 @@ namespace AfterHours
             if (!Physics.SphereCast(feet + Vector3.up * .43f, .34f, forward, out _, .74f, scene, QueryTriggerInteraction.Ignore)
                 && FloorAt(feet + forward * .74f, out var ahead) && Mathf.Abs(ahead.point.y - hit.point.y) < .22f)
                 hit = ahead;
-            State.dispatch.loadFeet = hit.point;
-            State.dispatch.carrying = false;
-            RefreshLoad();
-            Emit(hit.point, .69f, "tool");
-            SaveProgress();
-            Notify("已放下配重　·　可按 Shift 奔跑");
+            if (HandlingItem) return false;
+            var floorPoint = hit.point;
+            BeginPlacement(NightHandAction.Place, NightItemId.Counterweight, floorPoint, .48f, () =>
+            {
+                State.dispatch.loadFeet = floorPoint;
+                State.dispatch.carrying = false;
+                RefreshLoad();
+                Emit(floorPoint, .69f, "tool");
+                SaveProgress();
+                Notify("已放下配重　·　可按 Shift 奔跑");
+            });
             return true;
         }
 
@@ -226,7 +234,10 @@ namespace AfterHours
                 return;
             }
             Player.StrainAtWinch(dt);
+            float previous = WoundFraction;
             WoundFraction += dt / 2.55f;
+            if (previous == 0 || (int)(previous * 3) != (int)(WoundFraction * 3))
+                Player.PlayHandBeat(NightHandAction.Turn, NightDispatch.Winch);
             world.SetBarrierLift(job.teeth + WoundFraction);
             if (WoundFraction < 1) return;
             WoundFraction -= 1;
@@ -251,7 +262,10 @@ namespace AfterHours
 
         internal void Tune(float input, float dt)
         {
+            int oldMark = Mathf.FloorToInt(Bearing / 24f);
             Bearing = Mathf.Repeat(Bearing + input * 57f * dt, 360f);
+            if (Mathf.FloorToInt(Bearing / 24f) != oldMark)
+                Player.PlayHandBeat(NightHandAction.Turn, NightDispatch.ReceiverDish);
             world.SetAerial(Bearing);
             float strength = Reception;
             ChannelLock = Mathf.Clamp01(ChannelLock + dt * (strength > .91f ? .42f : -.8f));

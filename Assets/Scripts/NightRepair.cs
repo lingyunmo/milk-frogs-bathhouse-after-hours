@@ -52,12 +52,25 @@ namespace AfterHours
                 panel.selected=(panel.selected+panel.options.Length-1)%panel.options.Length;
             if(Input.GetKeyDown(KeyCode.RightArrow)||Input.GetKeyDown(KeyCode.D))
                 panel.selected=(panel.selected+1)%panel.options.Length;
-            if (Input.GetKeyDown(KeyCode.Space)) ConfirmRepair();
+            if (Input.GetKeyDown(InteractKey) || Input.GetKeyDown(KeyCode.Space)) ConfirmRepair();
         }
 
         void ConfirmRepair()
         {
             if(panel.activity==RepairActivity.IsolationGate && panel.selected==0) { panel=null; Notify("封条还在。你把匣盖合上了。"); return; }
+            if (panel.activity != RepairActivity.IsolationGate)
+            {
+                var gesture = panel.activity switch
+                {
+                    RepairActivity.Ledger => NightHandAction.Sign,
+                    RepairActivity.Call => NightHandAction.Radio,
+                    RepairActivity.LightTable or RepairActivity.Ticket => NightHandAction.Place,
+                    RepairActivity.Wire or RepairActivity.RelayWiring => NightHandAction.Insert,
+                    _ => NightHandAction.Turn
+                };
+                NightItemId? item = panel.activity is RepairActivity.LightTable or RepairActivity.Ticket ? NightItemId.Stub : null;
+                Player.PlayHandBeat(gesture, panel.source, item);
+            }
             if (panel.wholeCode != null)
             {
                 panel.wholeCode[panel.row]=panel.selected;

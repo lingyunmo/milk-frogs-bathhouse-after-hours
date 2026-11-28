@@ -18,6 +18,17 @@ namespace AfterHours
             _ => "「听见回话」"
         };
 
+        internal static string Terms(FieldOrder order) => order switch
+        {
+            FieldOrder.Drain => "封住三路漏水，或修好水槽后开地下泵。任选一路就能排水。",
+            FieldOrder.Radio => "前台、街外转接机、维修站天线，任一处收到司机回话即可。",
+            FieldOrder.Lights or FieldOrder.Barrier => "街灯和桥杆，先修好一项就能开交接柜。要让车进街，两项都得修好。",
+            FieldOrder.Survey => "船上测深和岸上洪痕都要留档，先查哪边都行。",
+            FieldOrder.Archive => "三处旧址各留一张底片，次序不限。拼成一张合影才算交件。",
+            FieldOrder.Ledger => "值班室和洗衣店各留了一联。两边的数要能对上。",
+            _ => throw new System.ArgumentOutOfRangeException(nameof(order))
+        };
+
         internal static bool Done(FieldOrder order, NightState state) => order switch
         {
             FieldOrder.Ledger => state.story.ledger,
@@ -49,9 +60,9 @@ namespace AfterHours
                 case FieldOrder.Lights:
                     return ("启动街区的四台机组", "街区四角 · M 查看机位");
                 case FieldOrder.Drain:
-                    if (state.power && state.sinkStage == 2) return ("启动排水泵", "地下室 · 循环泵房");
-                    int line = (job.sealedLines & 1) == 0 ? 0 : (job.sealedLines & 2) == 0 ? 1 : 2;
-                    return ("听水声，关上漏水的阀门", NightReturnLines.Zones[line]);
+                    return state.power && state.sinkStage == 2
+                        ? ("回水阀还有漏点，地下泵也能用了", "地下设备层、一楼浴区、副楼二层各有一路回水")
+                        : ("回水管有漏点，水槽也待修", "回水阀分三路；地下泵要先送电、修好二楼水槽");
                 case FieldOrder.Barrier:
                     if (job.delivered) return ("摇绞盘，抬起路障", "石桥路 · 站牌前的桥杆");
                     if (job.carrying) return ("把配重挂上绞盘", "沿石桥路往东 · 站牌前的桥杆");
@@ -64,28 +75,30 @@ namespace AfterHours
                         string action = state.motorStage == 0 ? "装上启动件" : state.motorStage == 1 ? "校准飞轮" : "启动发电机";
                         return (action, "地下室 · 发电机房");
                     }
-                    if (!state.annexIsolated) return ("切断受潮的线路", "副楼二层 · 机修间");
-                    if (!state.annexRelay) return ("用定向天线联络司机", "街尾 · 维修站");
-                    if (!state.uplink) return ("接通外线", "主楼三层 · 弱电间");
-                    return ("给司机打电话", "一楼 · 前台");
+                    return ("找一条能通话的线路", "前台和街外转接机共用外线旁路，维修站有独立天线");
             }
         }
+
+        // The radio strip reports the job's condition. Opening the map docket is a deliberate request for detail.
+        static (string action, string place) Overview(FieldOrder order, NightState state) => order switch
+        {
+            FieldOrder.Drain => ("把街沟的水位降下来", state.power && state.sinkStage == 2
+                ? "任选一路 · 关回水阀，或开地下泵" : "任选一路 · 查漏止水，或修槽开泵"),
+            FieldOrder.Radio => ("等一声司机的回话", "任选一路 · 前台、转接机或天线"),
+            FieldOrder.Lights => ("四角街灯都要亮", "四台机组 · 顺序不限"),
+            FieldOrder.Barrier => (state.dispatch.carrying ? "把配重送到桥杆" : "给夜班车让出桥面", "石桥路 · 桥杆绞盘"),
+            FieldOrder.Ledger => ("核对七月十七日的两联收洗账", "值班簿　／　洗衣店收洗联"),
+            FieldOrder.Survey => ("给司机留一份水情记录", "三段测深和三处洪痕 · 两样都要"),
+            FieldOrder.Archive => ("认出合影里的老站牌", "旧址底片　／　看片灯台"),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(order))
+        };
 
         internal static (string name, UnityEngine.Vector3 at)? StreetWaypoint(NightState s)
         {
             if (s.detained || s.ended || s.escaped || s.brine.Committed || s.circuit.room is >= 1 and <= 5) return null;
-            if (s.CanBoard) return ("救援车门", NightDispatch.BusDoor);
-            if (s.beacon) return ("街尾站牌", NightDispatch.StopSign);
-            var job=s.dispatch;
-            if (job.orderHeld)
-            {
-                if (job.tracked==FieldOrder.Barrier && (job.carrying || job.delivered) && job.teeth<NightDispatch.Teeth)
-                    return ("桥杆绞盘", NightDispatch.Winch);
-                if (job.tracked==FieldOrder.Radio && s.power && s.annexIsolated && !s.annexRelay && !s.contacted)
-                    return ("维修站天线", NightDispatch.ReceiverDish);
-                return null;
-            }
-            if (s.RoadSurveyComplete) return ("街尾站牌", NightDispatch.StopSign);
+            var job = s.dispatch;
+            if (job.orderHeld && job.tracked == FieldOrder.Barrier && job.carrying && !job.delivered)
+                return ("桥杆绞盘", NightDispatch.Winch);
             return null;
         }
 
@@ -95,10 +108,11 @@ namespace AfterHours
             if (state.brine.Live) return BrineRoute.Lead(state.brine);
             if (state.detained) return ("拨开门上的卡簧锁", "地下室 · 门边的橙灯");
             if (state.circuit.room is >= 1 and <= 5) return ReturnCircuit.Lead(state);
-            if (state.CanBoard) return ("上救援车", "街尾 · 站牌");
-            if (state.beacon) return ("听街口的车喇叭", "街尾 · 站牌");
-            if (state.dispatch.orderHeld) return Direction(Tracking(state), state);
-            if (state.RescueAccess && state.contacted) return ("翻起接应板", "石桥路 · 街尾维修站对面");
+            if (state.dispatch.orderHeld) return Overview(Tracking(state), state);
+            if (state.CanBoard) return ("车到了。要现在走吗？", "街尾可上车，宿舍和东堤还可以再看看。");
+            if (state.beacon) return ("街口亮了两下车灯", "石桥路");
+            if (state.RescueAccess && state.contacted)
+                return ("接应信号，两处任选一处", "站牌的反光板　／　街边备用灯");
             return NightShiftTrail.Next(state);
         }
     }

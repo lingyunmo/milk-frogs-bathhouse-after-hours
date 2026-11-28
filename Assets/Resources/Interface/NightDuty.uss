@@ -1087,10 +1087,11 @@
 .finder-hint { font-size: 18px; margin: 5px; color: #f4ebda; text-shadow: 0 1px 4px #080706; }
 .shutter-glint { background-color: rgba(235,217,179,.25); }
 .contact-table { position: absolute; align-self: center; top: 18%; width: 45%; height: 56%; align-items: center; }
+.contact-workbench { left: 4%; width: 41%; }
 .contact-mount { width: 100%; height: 94%; padding: 12px 12px 4px; background-color: #cabea6; rotate: -1deg; }
 .contact-image { flex-grow: 1; background-color: #181815; -unity-background-scale-mode: scale-to-fit; }
 .contact-caption { font-size: 19px; color: #40362d; padding: 6px 5px; }
-.river-weirs { position: absolute; right: 6%; bottom: 16%; width: 370px; padding: 14px 16px;
+.river-weirs { position: absolute; left: 4%; bottom: 18%; width: 370px; max-width: 40%; padding: 14px 16px;
     background-color: rgba(16,23,21,.92); border-left-width: 2px; border-left-color: #bba77d; }
 .weir-bank { flex-direction: row; margin: 8px 0; }
 .weir-valve { flex-grow: 1; font-size: 20px; color: #b0ada1; padding: 5px; border-bottom-width: 2px; border-bottom-color: #4b4e46; }
@@ -1234,3 +1235,27 @@
 .watch-controls > Button { margin-left: 8px; }
 .compact .watch-station { width: 248px; }
 .compact .watch-chart { height: 185px; }
+
+/* A field copy of the night ledger; the hands and work station remain visible beside it. */
+/* The first frame must read as ink on paper, including during the hand's opening reach. */
+.order-leaf {
+    position: absolute; left: 5%; top: 22%; width: 490px; max-width: 48%;
+    padding: 26px 32px 25px 40px;
+    background-color: #d3c3a6; background-image: url("TicketWallet.jpg");
+    background-size: 100% 100%;
+}
+.order-issuer { margin: 0; color: #382a1d; font-size: 19px; letter-spacing: 1px; }
+.order-title { margin: 5px 0 0 0; font-size: 36px; color: #211b15; letter-spacing: 1px; }
+.order-rule { height: 1px; margin: 9px 0 13px 0; background-color: #796348; }
+.order-request { margin: 0; white-space: normal; color: #241b15; font-size: 25px; }
+.order-terms { margin: 14px 0 0 0; white-space: normal; color: #372319; font-size: 20px; }
+.order-signature { margin-top: 17px; flex-direction: row; align-items: center; }
+.order-keycap {
+    margin: 0 7px 0 0; padding: 1px 7px;
+    background-color: #30261c; color: #f6eacd;
+    border-radius: 2px; font-size: 18px; -unity-font-style: bold;
+}
+.order-key-label { margin: 0 15px 0 0; color: #281d15; font-size: 19px; -unity-font-style: bold; }
+.signature-track { height: 4px; margin: 7px 0 0 0; background-color: rgba(76,50,26,.32); }
+.signature-ink { height: 100%; background-color: #613016; }
+.compact .order-leaf { top: 12%; left: 4%; max-width: 82%; padding: 20px 25px 22px 28px; }

@@ -154,10 +154,10 @@ namespace AfterHours
             {
                 int mark=i;
                 Target(BrineRoute.Marks[i].Point,BrineRoute.MarkAction,.65f,()=>RecordMark(mark),
-                    ()=>!State.detained && State.brine.CanRecordMarks && (State.brine.rubbings & (1<<mark))==0);
+                    ()=>!State.detained && State.brine.CanRecordMarks && (State.brine.rubbings & (1<<mark))==0, motion: NightHandAction.Repair);
             }
             Target(BrineRoute.Dial,"读封门铭牌",.18f,()=>Notify(State.brine.CanRecordMarks ? BrineRoute.Inscription : BrineInquiry.LockNotice,9),
-                ()=>!State.detained && State.brine.stage==BrineStage.Quiet && State.brine.rubbings!=15);
+                ()=>!State.detained && State.brine.stage==BrineStage.Quiet && State.brine.rubbings!=15, motion: NightHandAction.Read);
             Target(BrineRoute.Dial,"拨动四位字轮",.36f,()=>
             {
                 var prompts=new string[4];
@@ -168,21 +168,22 @@ namespace AfterHours
                     Emit(BrineRoute.Dial,.78f,"tool"); world.Refresh(); SaveProgress(); Notify("字轮卡进槽里。门缝里的冰裂开了。");
                 });
                 panel.wholeCode = new int[4];
-            },()=>!State.detained && State.brine.stage==BrineStage.Quiet && State.brine.rubbings==15);
+            },()=>!State.detained && State.brine.stage==BrineStage.Quiet && State.brine.rubbings==15, motion: NightHandAction.Turn);
             Target(BrineRoute.Sample+new Vector3(-1.55f,-.10f,.35f),"翻看交运簿",.35f,()=>
                 Notify("七月十七日　交运簿\n21:10　试验站末车开走。样芯原匣留存。\n23:40　南堤来电点名。三个人都应了。我亲眼看着他们上的车。",9),
-                ()=>!State.detained && State.brine.stage is BrineStage.Unsealed or BrineStage.Carrying);
+                ()=>!State.detained && State.brine.stage is BrineStage.Unsealed or BrineStage.Carrying, motion: NightHandAction.Read);
             Target(BrineRoute.Sample,"提起试验核聚变样芯",.75f,()=>
             {
                 State.brine.stage=BrineStage.Carrying; world.Refresh(); SaveProgress();
                 Notify("匣上夹着两张交运联。一张盖着末班车的章，另一张写着「南堤隔离闸」。签收栏里留着个湿手印。",7);
-            },()=>!State.detained && State.brine.stage==BrineStage.Unsealed);
+            },()=>!State.detained && State.brine.stage==BrineStage.Unsealed, motion: NightHandAction.Haul, item: NightItemId.BrineSample);
             Target(BrineRoute.Socket,"部署样芯 · 封锁车道",1.1f,()=>
                 OpenRepair(RepairActivity.IsolationGate, "堤岸隔离闸",BrineRoute.Socket,new[]{"收起样芯","接入并封路"},
-                    new[]{"接入样芯后，车道将永久封闭，末班车停止接客。应急出口在东闸。"},new[]{1},ConnectBrineFeed),
-                ()=>!State.detained && State.brine.stage==BrineStage.Carrying && !State.brine.arming);
+                    new[]{"接入样芯后，车道将永久封闭，末班车停止接客。应急出口在东闸。"},new[]{1},() => BeginPlacement(NightHandAction.Deploy, NightItemId.BrineSample,
+                        BrineRoute.Socket, 1.25f, ConnectBrineFeed)),
+                ()=>!State.detained && State.brine.stage==BrineStage.Carrying && !State.brine.arming && !HandlingItem, motion: NightHandAction.Push);
             brineInterlock=Target(NightGrid.Switch,"拨到东闸应急供电",.72f,CloseEastSupply,
-                ()=>State.brine.arming && !State.brine.eastSupply);
+                ()=>State.brine.arming && !State.brine.eastSupply, motion: NightHandAction.Turn);
             for(int side=0;side<2;side++)
             {
                 int lane=side*2;
@@ -193,10 +194,10 @@ namespace AfterHours
                     r.divertedLane=lane; r.divertTime=4; r.divertCooldown=7;
                     soundscape.Play(at,"pipe-leak",1);
                     Notify(lane==0 ? "南线开闸，回水涌进来了。" : "北线开闸，回水涌进来了。",3);
-                },()=>State.brine.Fighting && State.brine.divertCooldown<=0);
+                },()=>State.brine.Fighting && State.brine.divertCooldown<=0, motion: NightHandAction.Turn);
             }
             brineExit=Target(BrineRoute.Exit,"拉开逃生栓",.65f,()=>EndBrine(true),
-                ()=>State.brine.stage==BrineStage.Flight && State.brine.gateReleased && Player.Feet.x<NightWorld.HatchHinge.x);
+                ()=>State.brine.stage==BrineStage.Flight && State.brine.gateReleased && Player.Feet.x<NightWorld.HatchHinge.x, motion: NightHandAction.Push);
         }
 
         void RecordMark(int i)

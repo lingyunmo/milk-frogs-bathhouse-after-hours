@@ -122,7 +122,7 @@ namespace AfterHours
                 {
                     State.circuit.punch=hole;
                     CompleteRoom(1,"票背还是空白。隔壁熨印架的白灯亮了。","switch");
-                },()=>AtCircuitRoom(1));
+                },()=>AtCircuitRoom(1), motion: NightHandAction.Push);
             }
             Target(ReturnWing.Desk(2),"把票压上透光架",0,()=>
             {
@@ -130,7 +130,7 @@ namespace AfterHours
                 OpenRepair(RepairActivity.LightTable, "背印 · 透光架",ReturnWing.Desk(2),ReturnCircuit.Holes,
                     new[]{"票根正面打了"+ReturnCircuit.Holes[t.punch]+"。铜牌上刻着「墨面朝下」。哪一孔能透过光？"},
                     new[]{2-t.punch},()=>CompleteRoom(2,"水印显出一个「"+t.ReturnLabel+"」。监听间的管帽松开了。","paper"));
-            },()=>AtCircuitRoom(2));
+            },()=>AtCircuitRoom(2), motion: NightHandAction.Place, item: NightItemId.Stub);
             Target(ReturnWing.Desk(3),"接听三根传声管",.38f,()=>
             {
                 var t=State.circuit;
@@ -138,7 +138,7 @@ namespace AfterHours
                 StopPipePlayback();
                 pipeSequence=StartCoroutine(PlayPipeSequence(t));
                 SaveProgress();
-            },()=>AtCircuitRoom(3));
+            },()=>AtCircuitRoom(3), motion: NightHandAction.Radio);
             for(int i=0;i<3;i++)
             {
                 int tap=i;
@@ -159,18 +159,18 @@ namespace AfterHours
                     }
                     else Notify("管壁应了一声。");
                     SaveProgress();
-                },()=>AtCircuitRoom(3) && State.circuit.heard);
+                },()=>AtCircuitRoom(3) && State.circuit.heard, motion: NightHandAction.Touch);
             }
             Target(ReturnWing.Desk(4),"取走装票的气筒",.6f,()=>
             {
                 State.circuit.capsule=true; world.RefreshReturnWing(State);
                 Notify("铜筒里有气压。握柄上还缠着一截黑布。"); SaveProgress();
-            },()=>AtCircuitRoom(4)&&!State.circuit.capsule);
+            },()=>AtCircuitRoom(4)&&!State.circuit.capsule, motion: NightHandAction.Take, item: NightItemId.Cylinder);
             Target(ReturnWing.Bleed,"松开泄压阀",1.35f,()=>
             {
                 State.circuit.vented=true; Emit(ReturnWing.Bleed,.9f,"pipe-leak");
                 Notify("压力表回零。票背的回路号还能辨清。"); SaveProgress();
-            },()=>AtCircuitRoom(4) && State.circuit.capsule && !State.circuit.vented);
+            },()=>AtCircuitRoom(4) && State.circuit.capsule && !State.circuit.vented, motion: NightHandAction.Turn);
             for(int i=0;i<2;i++)
             {
                 string code=i==0?"甲":"乙";
@@ -178,7 +178,7 @@ namespace AfterHours
                 {
                     if(code!=State.circuit.ReturnLabel) { Notify("筒口顶住了。看看票根的水印。"); return; }
                     CompleteRoom(4,"筒子没有往前滚。地板下面，响起收件人掀盖的声音。","land");
-                },()=>AtCircuitRoom(4)&&State.circuit.vented);
+                },()=>AtCircuitRoom(4)&&State.circuit.vented, motion: NightHandAction.Insert, item: NightItemId.Cylinder);
             }
             Target(ReturnWing.SealPull,"掀开签收窗铅封",1f,()=>
             {
@@ -186,7 +186,7 @@ namespace AfterHours
                 soundscape.Play(ReturnWing.Desk(5),"paper",.7f);
                 Notify("签收窗里有半张票，垫着八七年七月十七日的报纸。你手里还有半张。",12);
                 SaveProgress();
-            },()=>AtCircuitRoom(5)&&!State.circuit.coverLifted);
+            },()=>AtCircuitRoom(5)&&!State.circuit.coverLifted, motion: NightHandAction.Push);
             Target(ReturnWing.Desk(5),"重叠两联票根",0,()=>
             {
                 var t=State.circuit;
@@ -197,7 +197,7 @@ namespace AfterHours
                         Notify("两个孔连毛刺都合上了。旧联的收件章是八七年。窗边的听筒响了。",9);
                         SaveProgress();
                     });
-            },()=>AtCircuitRoom(5)&&State.circuit.coverLifted&&!State.circuit.compared);
+            },()=>AtCircuitRoom(5)&&State.circuit.coverLifted&&!State.circuit.compared, motion: NightHandAction.Place, item: NightItemId.Stub);
             Target(ReturnWing.Handset,"拿起回线听筒",.35f,()=>
             {
                 OpenRepair(RepairActivity.Call, "七月十七 · 回线",ReturnWing.Handset,
@@ -205,7 +205,7 @@ namespace AfterHours
                     State.circuit.CallerEcho+"「那个黄布头我摘了，你别怕。我还以为水里少捞了一个。」",
                     "那头响起末班车的喇叭。「隔着这根管子，你跑一截，我听一截。都追到这儿了……你到底上岸没有？」"},
                     new[]{0,0,1},()=>CompleteRoom(5,"「好，我上车。」黄头套瘪在听筒边。第一次，打烊后的管道里没有笑声。","signal"));
-            },()=>AtCircuitRoom(5)&&State.circuit.compared);
+            },()=>AtCircuitRoom(5)&&State.circuit.compared, motion: NightHandAction.Radio);
         }
 
         Coroutine pipeSequence;
