@@ -12,7 +12,7 @@ namespace AfterHours
         public BrineInquiryStep inquiry;
         internal bool CanRecordMarks => stage == BrineStage.Quiet && inquiry == BrineInquiryStep.Online;
         public bool arming, eastSupply;
-        public float gridTime;
+        public float gridTime, gateLift;
         public bool missedExit, gateReleased, radiationLost;
         public int divertedLane = -1;
         public float divertTime, divertCooldown;
@@ -41,6 +41,7 @@ namespace AfterHours
             if(exposures==null || exposures.Length!=4) Array.Resize(ref exposures,4);
             arming &= stage == BrineStage.Carrying;
             gridTime = float.IsFinite(gridTime) ? Mathf.Clamp(gridTime, 0, NightGrid.FailureAt) : 0;
+            gateLift=gateReleased || stage==BrineStage.Clear ? 1 : stage==BrineStage.Flight && float.IsFinite(gateLift) ? Mathf.Clamp01(gateLift) : 0;
             rubbings &= 15;
             if (stage != BrineStage.Quiet || rubbings != 0 || Array.Exists(exposures, p => !string.IsNullOrEmpty(p)))
                 inquiry = BrineInquiryStep.Online;

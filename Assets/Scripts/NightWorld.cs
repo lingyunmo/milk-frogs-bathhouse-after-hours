@@ -162,6 +162,8 @@ namespace AfterHours
             DressReturnWing();
             DressBrineStation();
             DressBrineMill();
+            DressIndoorResponse();
+            DressBrineStreetDamage();
             DressDispatch();
             DressReturnLines();
             DressAnnexEquipment();
@@ -224,6 +226,8 @@ namespace AfterHours
         internal void Dispose()
         {
             Font.textureRebuilt-=RefreshSignAtlas;
+            ReleaseEastGallery();
+            DisposeBrineStreetDamage();
             if(feedInk) Object.Destroy(feedInk);
             if(gridAmber) Object.Destroy(gridAmber);
             if(gridJade) Object.Destroy(gridJade);

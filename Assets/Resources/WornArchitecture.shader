@@ -35,6 +35,8 @@ Shader "AfterHours/WornArchitecture"
         float _WallDepth;
         float4x4 _BathWaterProjection;
         float _BathWaterPlane;
+        // Source XZ, distance travelled by the first front, current moving front radius.
+        float4 _EastWetWave;
         half _Rain;
         half4 _Color;
         float4 _Wear, _FloorBounds, _WetSourceA, _WetSourceB;
@@ -171,6 +173,26 @@ Shader "AfterHours/WornArchitecture"
             half matte = finish.a * _GlossMapScale * (1 - .45 * grime) + _Wear.z * (.3 * islands + .5 * damp);
             O.Smoothness = saturate(lerp(matte, .81, standing * .76));
             O.Smoothness = lerp(O.Smoothness, .94, standing * standing);
+            if (_EastWetWave.z > 0 && _Rain > .01 && facingUp > .1)
+            {
+                float2 radial = world.xz - _EastWetWave.xy;
+                float range = max(.1, length(radial));
+                float wake = _EastWetWave.w - range;
+                float soft = 1 - smoothstep(.09,.60,fwidth(range));
+                half envelope = smoothstep(-.4,1.1,wake) * (1-smoothstep(2,26,wake)) * soft * standing;
+                float phase = wake*3.2 + .65*islands;
+                float crest = (cos(phase) + .31*cos(phase*1.83 + breakup)) * envelope;
+                float3 slope = float3(radial.x,0,radial.y) * (.16*crest/range);
+                half2 bend = half2(dot(slope,WorldNormalVector(IN,half3(1,0,0))),
+                                   dot(slope,WorldNormalVector(IN,half3(0,1,0))));
+                O.Normal = normalize(half3(O.Normal.xy + bend,O.Normal.z));
+                // Water carries fines to the broken edges of the asphalt. Open puddles stay reflective.
+                half rim = smoothstep(.08,.36,road) * (1-smoothstep(.48,.91,road));
+                half coat = smoothstep(11,76,_EastWetWave.z-range) * (.13+.50*rim+.19*breakup) * (1-.89*standing);
+                O.Albedo = lerp(O.Albedo, half3(.18,.153,.132) * (.66+.62*breakup), coat);
+                O.Smoothness *= 1-.72*coat;
+                film *= 1-.68*coat;
+            }
             half3 n = normalize(WorldNormalVector(IN, O.Normal));
             O.Emission = O.Albedo * NightBounce(world + n * .32) * O.Occlusion;
             if (film > .005 && abs(world.y - _BathWaterPlane) < .065)

@@ -13,7 +13,7 @@ Shader "AfterHours/Brine Dust Front"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler3D _Noise;
-            float _Radius,_Age;
+            float _Radius,_Age,_Reach,_Shelter;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             struct v2f { float4 pos:SV_POSITION; float3 local:TEXCOORD0; float2 uv:TEXCOORD1; float4 screen:TEXCOORD2; float bank:TEXCOORD3; };
             v2f vert(appdata_base v)
@@ -51,7 +51,9 @@ Shader "AfterHours/Brine Dust Front"
                 float scene=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture,UNITY_PROJ_COORD(i.screen)));
                 float contact=saturate((scene-i.screen.z)*1.5);
                 float opacity=thick*crest*ground*width*contact*(.24+.64*smoothstep(.16,.64,billow));
-                opacity*=smoothstep(0,.32,_Age)*(1-smoothstep(148,188,_Radius));
+                opacity*=smoothstep(0,.32,_Age)*(1-smoothstep(_Reach*.67,_Reach,_Radius));
+                // From behind a wall the player can still see the front down the street through an opening.
+                opacity*=lerp(1,smoothstep(4,12,i.screen.z),_Shelter);
                 return float4(color,opacity);
             }
             ENDCG

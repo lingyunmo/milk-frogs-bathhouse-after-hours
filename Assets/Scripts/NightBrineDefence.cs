@@ -28,6 +28,7 @@ namespace AfterHours
         LineRenderer bolt;
         float triggerIn, allyIn, contactIn, boltLife;
         static readonly Vector3 Guard = new(275,.04f,-32.1f);
+        static readonly Vector3 Winch = new(283.1f,.04f,-32.1f);
         static readonly Vector3 Escort = new(303,.04f,-32.35f);
 
         void BeginBrineDefence()
@@ -68,8 +69,10 @@ namespace AfterHours
             Player.EquipBrineGun(State.brine.Live);
             world.BriefBrineWheels(State.brine.Fighting ? State.brine.ShellLane : -1);
             if(State.brine.arming) { world.PreloadBrineMedia(); hunter.JoinGuard(Guard); }
+            bool winding=State.brine.stage==BrineStage.Flight && !State.brine.gateReleased && State.brine.gateLift>0;
+            world.StartEastWinch(winding ? State.brine.gateLift : -1);
             if(!State.brine.Live) return;
-            hunter.JoinGuard(State.brine.gateReleased ? Escort : Guard);
+            hunter.JoinGuard(State.brine.gateReleased ? Escort : winding ? Winch : Guard);
             foreach(var echo in State.brine.echoes) SpawnVisual(echo);
         }
 
@@ -140,23 +143,27 @@ namespace AfterHours
             Player.SetProjectorHeat(r.heat,r.overheated);
             if(!r.Fighting)
             {
-                var lever=new Vector3(283.1f,.04f,-32.1f);
-                var goal=r.gateReleased ? Escort : lever;
-                if(!r.gateReleased) hunter.GuardStep(goal,goal+Vector3.right,dt,false,5.1f);
+                if(!r.gateReleased) hunter.GuardStep(Winch,Winch+Vector3.right,dt,false,5.1f);
                 else TickBrineGuard(dt,true);
-                if(!r.gateReleased && (hunter.Position-lever).sqrMagnitude<.25f)
+                if(!r.gateReleased && (hunter.Position-Winch).sqrMagnitude<.05f)
                 {
+                    if(r.gateLift<=0) world.StartEastWinch(0);
+                    r.gateLift=Mathf.MoveTowards(r.gateLift,1,dt/NightWorld.EastGateLiftTime);
+                    hunter.HaulShutter(r.gateLift);
+                    world.PoseEastGallery(r.gateLift,true);
+                    if(r.gateLift<1) return;
                     r.gateReleased=true;
                     SpeakPA(4);
-                    world.Refresh(); soundscape.Play(lever,"truck",.78f);
+                    world.Refresh();
                     // Older flight saves have no tunnel sentries. New ones spawn once, when the gate opens.
                     foreach(var at in new[]{new Vector3(291,.04f,-32),new Vector3(299,.04f,-30)})
                     {
                         var echo=new BrineEcho { lane=1,kind=DrifterKind.Runner,feet=at,life=2,stride=at.x };
                         r.echoes.Add(echo); SpawnVisual(echo);
                     }
-                    Notify("奶娃扯断了闸链。东廊还有东西，跑！",4);
+                    Notify("东闸开了！跟着绿灯跑！",4);
                     SaveBrineCheckpoint();
+                    return;
                 }
                 if(r.gateReleased)
                 {

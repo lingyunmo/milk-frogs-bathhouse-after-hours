@@ -58,6 +58,8 @@ namespace AfterHours
             var fronts=AfterHoursFrontSmoke.Verify(game);
             while(fronts.MoveNext()) yield return fronts.Current;
             AfterHoursBlastSmoke.Verify(game);
+            AfterHoursStreetDamageSmoke.Verify(game);
+            AfterHoursIndoorResponseSmoke.Verify(game);
             AfterHoursBrineRadiationSmoke.Verify(game);
             Check();
             var args=Environment.GetCommandLineArgs();
@@ -349,7 +351,23 @@ namespace AfterHours
             Need(travel>12 && turns>=3,"Response route did not require movement between wheels");
             Need(s.brine.stage==BrineStage.Flight && !s.CanBoard,"Three waves could not be cleared using real shots");
             Need(!Target("拉开逃生栓").Available(),"Exit opened before the ally reached the gate");
-            for(int i=0;i<140 && !s.brine.gateReleased;i++) Call("TickBrine",.05f);
+            bool sampledLift=false;
+            for(int i=0;i<190 && !s.brine.gateReleased;i++)
+            {
+                Call("TickBrine",.05f);
+                if(sampledLift || s.brine.gateLift<.45f || s.brine.gateLift>.55f) continue;
+                Physics.SyncTransforms();
+                var ray=new Vector3(283,.32f,-31);
+                Need(!Physics.Raycast(ray,Vector3.right,1.2f) && Physics.Raycast(ray+Vector3.up*1.8f,Vector3.right,1.2f),
+                    "Rolling shutter collision failed to follow its bottom seal");
+                Need(s.brine.escapeTime==26 && !Target("拉开逃生栓").Available(),"Countdown or exit opened under moving curtain");
+                float partial=s.brine.gateLift;
+                File.WriteAllText(NightSave.FilePath,JsonUtility.ToJson(s));
+                game.ContinueNight(); s=game.State;
+                Need(Mathf.Abs(s.brine.gateLift-partial)<.0001f && !s.brine.gateReleased,"Half-open gate failed to resume");
+                sampledLift=true;
+            }
+            Need(sampledLift,"No intermediate winding motion");
             Need(s.brine.gateReleased && s.brine.echoes.Count(e=>e.lane<3)==2 && s.brine.echoes.Any(e=>e.lane>=3),"Gate opened without the tunnel pursuit");
             Need(s.brine.escapeTime>24 && s.brine.escapeTime<=26,"Escape clock ran before the ally opened the gate");
             var flight=JsonUtility.ToJson(s);

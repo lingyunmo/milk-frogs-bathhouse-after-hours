@@ -70,6 +70,19 @@ namespace AfterHours
             world.SetBrineBlast(true);
             Check(!blast.PressurePassed && !blast.PressureFeedbackActive && blast.FrontRadius==0,
                 "loading a devastated district replayed the initial shock");
+            game.SetScreen(NightScreen.Play);
+            game.Player.ResetPosition(new(-8.30f,.045f,3.65f),0);
+            world.SetBrineBlast(true,true);
+            var light=blast.transform.Find("冲击反光").GetComponent<Light>();
+            Check((light.transform.position-NightBrineBlast.Source).sqrMagnitude<120 && light.shadows!=LightShadows.None,
+                "district flash followed the player into the tea room");
+            var dustFront=blast.transform.Find("沿街抬升的尘浪").GetComponent<MeshRenderer>();
+            tick.Invoke(blast,new object[]{12.45f});
+            Check(!blast.PressurePassed && dustFront.sharedMaterial.GetFloat("_Reach")>250,"front stops before the main building");
+            tick.Invoke(blast,new object[]{.9f});
+            Check(blast.PressurePassed && dustFront.sharedMaterial.GetFloat("_Shelter")>.9f,"no sheltered arrival at the tea room");
+            world.SetBrineBlast(false);
+            Check(Shader.GetGlobalVector("_EastWetWave")==Vector4.zero,"intact road retained fallout");
             game.NewNight();
             Debug.Log($"PRESSURE PASS {warmFrames} preparation frames, intact architecture, delayed arrival at 40 m, clear aim, pause and restore.");
         }

@@ -112,7 +112,8 @@ namespace AfterHours
                 StreetRoomSurface(yard,"混凝土侧墙",new(295,1.35f,z),new(22,2.7f,.24f),brick,2.1f);
             StreetRoomSurface(yard,"泄洪廊尽头",new(306,1.35f,-31),new(.25f,2.7f,6),plaster,2.1f);
             floodGate=Box("隔离卷闸",new(284,1.34f,-31),new(.17f,2.68f,6),paintedIron,yard);
-            WallSign("泄洪廊",new(283.85f,2.52f,-31),90,new(1.42f,.3f),.16f);
+            BuildEastGallery(yard);
+            WallSign("泄洪廊",new(283.85f,2.81f,-31),90,new(1.42f,.3f),.16f);
             for(int i=0;i<3;i++)
             {
                 float x=286.5f+i*8;
@@ -131,8 +132,8 @@ namespace AfterHours
             ShowBrineFeed(run);
             coldDoor.SetActive(run.stage==BrineStage.Quiet);
             sampleBox.SetActive(run.stage<=BrineStage.Unsealed);
-            floodGate.transform.position=new Vector3(284,run.gateReleased ? 3.96f : 1.34f,-31);
-            floodGate.SetActive(run.stage!=BrineStage.Clear);
+            PoseEastGallery(run.gateReleased || run.stage==BrineStage.Clear ? 1 : run.gateLift,
+                run.eastSupply || run.stage is BrineStage.Defence or BrineStage.Flight or BrineStage.Clear);
             if(etchedWheel==run.wheel) return;
             etchedWheel=run.wheel;
             for(int i=0;i<brineMarks.Length;i++)
