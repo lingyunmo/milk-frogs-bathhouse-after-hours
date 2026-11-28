@@ -274,6 +274,7 @@ namespace AfterHours
             if (footDistance < interval) return;
             footDistance -= interval;
             game.Emit(Feet, Crouched ? .13f : Sprinting ? .57f : .33f, "step");
+            game.StepOnBrineGlass(Feet, Crouched, Sprinting);
         }
 
         void UpdateCamera(float dt, float motion)

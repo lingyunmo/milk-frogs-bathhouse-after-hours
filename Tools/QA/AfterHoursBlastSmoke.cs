@@ -138,6 +138,34 @@ namespace AfterHours
             var bank=blast.transform.Find("倾覆车间 · 混凝土与断砖堆");
             Check(bank && bank.gameObject.activeSelf && bank.GetComponent<MeshRenderer>().bounds.max.y>2.8f &&
                 !bank.GetComponent<Collider>(),"ruins have no visible rubble crest on the protected side of the embankment");
+            // Roof skins over occupied rooms must stay upstairs. Grounded eave pieces
+            // belong beyond a back wall, flat on the apron, never across a front window.
+            var roofGeometry=blast.GetComponentsInChildren<MeshFilter>().Where(f=>f.name.StartsWith("断裂的")).ToArray();
+            int roofPanels=0, grounded=0;
+            foreach(var source in plates.Where(p=>p.name!="来水暗孔"))
+            {
+                var site=source.bounds;
+                var brokenRoof=roofGeometry.FirstOrDefault(f=>f.name=="断裂的"+source.name
+                    &&(f.transform.position-site.center).sqrMagnitude<.01f);
+                Check(brokenRoof,"missing original roof at "+source.transform.parent.name+"/"+source.name);
+                var verts=brokenRoof.sharedMesh.vertices;
+                for(int first=0;first<verts.Length;first+=24)
+                {
+                    float bottom=float.PositiveInfinity,top=float.NegativeInfinity,back=float.PositiveInfinity;
+                    for(int j=first;j<first+24;j++)
+                    {
+                        var point=brokenRoof.transform.TransformPoint(verts[j]);
+                        bottom=Mathf.Min(bottom,point.y);top=Mathf.Max(top,point.y);back=Mathf.Min(back,point.z);
+                    }
+                    roofPanels++;
+                    if(bottom>=site.min.y-.033f)continue;
+                    grounded++;
+                    Check(source.name=="沿街房屋屋顶" && site.min.y<4.8f && back>site.max.z+.05f,
+                        "roof crossed occupied floor, door or street-facing window at "+source.transform.parent.name+"/"+first);
+                    Check(bottom>=-.36f && top<.94f,"slab buried, hovering or standing across the street at "+source.transform.parent.name);
+                }
+            }
+            Debug.Log($"ROOF SUPPORT PASS {roofPanels} supported panels and {grounded} settled behind blank eaves.");
             var fallen=fragments.sharedMesh.vertices;
             Check(fragments.GetComponent<MeshRenderer>().enabled &&
                 airborne.Where((p,i)=>(fallen[i]-p).sqrMagnitude>.12f).Any(),

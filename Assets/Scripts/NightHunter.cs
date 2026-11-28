@@ -357,6 +357,17 @@ namespace AfterHours
             visual.localRotation=Quaternion.Euler(-14*coil+27*drive,-17*coil+12*drive,10*coil-15*drive)*modelFacing;
         }
 
+        internal void HaulShutter(float lift)
+        {
+            // Two loaded pulls, with a brief release as the ratchet catches each time.
+            float load=Mathf.Sin(Mathf.Clamp01(lift)*4*Mathf.PI);
+            float effort=Mathf.Max(0,load);
+            SetStride(-.54f*load);
+            SetExpression(.18f+.45f*effort);
+            visual.localPosition=fullOffset+new Vector3(.04f*load,-.13f*effort,-.12f*load);
+            visual.localRotation=Quaternion.Euler(10-17*load,4*load,-8*load)*modelFacing;
+        }
+
         internal void ReleaseReturnLine()
         {
             Pursuing=false;

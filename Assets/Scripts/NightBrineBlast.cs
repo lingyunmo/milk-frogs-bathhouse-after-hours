@@ -74,6 +74,7 @@ namespace AfterHours
 
     internal sealed partial class NightBrineBlast : MonoBehaviour
     {
+        internal const float PressureSpeed = 18.5f;
         internal static readonly Vector3 Source = new(233, 0, -40);
         const float Settled = 24;
         static readonly int Age = Shader.PropertyToID("_Age"), Final = Shader.PropertyToID("_Final");
@@ -85,6 +86,8 @@ namespace AfterHours
         Light flash, cloudLight, quayBounce;
         Color normalSky, normalHorizon, normalGround, normalFog;
         float normalFogDensity, appliedScatter = -1;
+        static readonly int WetWave = Shader.PropertyToID("_EastWetWave");
+        static void ClearWetWave() => Shader.SetGlobalVector(WetWave, Vector4.zero);
         float age, ashClock, dustClock, finale = -1;
         bool visible;
         uint random = 19870717;
@@ -111,6 +114,7 @@ namespace AfterHours
             cloud = new Material(Resources.Load<Shader>("BrineFireCloud"));
             dust = new Material(Resources.Load<Shader>("BrineFallout"));
             BuildFront();
+            BuildDistrictAudio();
             dust.SetTexture("_Noise", noise);
 
             var volume = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -130,7 +134,11 @@ namespace AfterHours
             flash = new GameObject("冲击反光").AddComponent<Light>();
             flash.transform.SetParent(transform, false);
             flash.type = LightType.Point;
-            flash.shadows = LightShadows.None;
+            flash.transform.position = Source + new Vector3(-1.5f,8.5f,.8f);
+            flash.range = 93;
+            flash.shadows = LightShadows.Soft;
+            flash.shadowResolution = LightShadowResolution.Low;
+            flash.cullingMask = ~(1 << NightPlayer.ViewModelLayer);
             flash.renderMode = LightRenderMode.ForcePixel;
             cloudLight = new GameObject("热云斜照").AddComponent<Light>();
             cloudLight.transform.SetParent(transform, false);
@@ -138,6 +146,7 @@ namespace AfterHours
             cloudLight.shadows = LightShadows.Soft;
             cloudLight.shadowStrength = .77f;
             cloudLight.shadowBias = .06f;
+            cloudLight.transform.rotation = Quaternion.LookRotation(new Vector3(.84f,-.52f,.34f));
             cloudLight.cullingMask = ~(1 << NightPlayer.ViewModelLayer);
             cloudLight.renderMode = LightRenderMode.ForcePixel;
             quayBounce = new GameObject("隔离闸火光反照").AddComponent<Light>();
@@ -189,6 +198,10 @@ namespace AfterHours
                     RestoreAtmosphere();
                 }
                 ResetFront();
+                ResetDistrictAudio();
+                world.PoseIndoorResponse(-1,-1,this);
+                world.PoseBrineStreetDamage(-1);
+                ClearWetWave();
                 visible = false;
                 gameObject.SetActive(false);
                 return;
@@ -207,6 +220,7 @@ namespace AfterHours
             gameObject.SetActive(true);
             ResetFront();
             age = impact ? .015f : Settled;
+            ResetDistrictAudio();
             finale = -1;
             ashClock = dustClock = 0;
             particles.Clear();
@@ -214,6 +228,8 @@ namespace AfterHours
             main.useUnscaledTime = false;
             particles.Play();
             PoseArchitecture(age);
+            world.PoseIndoorResponse(age,age,this);
+            world.PoseBrineStreetDamage(age);
             if (impact) StartFront();
             DrawWeather();
         }
@@ -241,6 +257,12 @@ namespace AfterHours
             if (finale >= 0) finale += dt;
             TickFront(dt);
             TickReception(dt);
+            if(!ending) TickDistrictAudio(last,age,dt);
+            if(last<Settled)
+            {
+                world.PoseIndoorResponse(last,age,this);
+                world.PoseBrineStreetDamage(age);
+            }
             if (last < 15)
             {
                 PoseArchitecture(age);
@@ -272,17 +294,10 @@ namespace AfterHours
             float afterflash = finale >= 0 ? Mathf.Clamp01(finale / .37f) * Mathf.Exp(-finale * .48f) : 0;
             cloud.SetFloat(Age, age);
             cloud.SetFloat(Final, afterflash * 1.85f);
-            var eyes = game.Player.Eyes;
-            flash.transform.position = eyes.position + eyes.forward * 1.2f + Vector3.up * .6f;
-            flash.color = Color.Lerp(new Color(1, .37f, .13f), new Color(1, .86f, .60f), Mathf.Max(ignition, afterflash));
-            flash.range = 29;
-            flash.intensity = 5.4f * ignition + 7f * afterflash;
-            flash.enabled = flash.intensity > .018f;
-            // A long raking key reaches roofs beyond the playable street. A fixed quay bounce
-            // picks out the near side of the shattered panels and wet ground against that rim.
-            Vector3 away = Vector3.ProjectOnPlane(eyes.position-Source,Vector3.up).normalized;
-            if (away.sqrMagnitude < .1f) away = Vector3.right;
-            cloudLight.transform.rotation = Quaternion.LookRotation(away + Vector3.down*.56f);
+            Shader.SetGlobalVector(WetWave,new Vector4(Source.x,Source.z,2+PressureSpeed*Mathf.Min(age,Settled),FrontRadius));
+            flash.color = Color.Lerp(new Color(1,.41f,.17f),new Color(1,.88f,.66f),Mathf.Max(ignition,afterflash));
+            flash.intensity = 17.5f*ignition+15f*afterflash;
+            flash.enabled = flash.intensity>.04f;
             float smoulder = .86f + .09f*Mathf.Sin(age*1.37f) + .05f*Mathf.Sin(age*2.14f+.6f);
             cloudLight.color = Color.Lerp(new Color(1,.58f,.34f), new Color(1,.79f,.51f), ignition+afterflash);
             cloudLight.intensity = smoulder*.49f + ignition*.82f + afterflash*.89f;
@@ -330,19 +345,24 @@ namespace AfterHours
         void Ash()
         {
             var eyes = game.Player.Eyes;
-            bool indoors = world.IsInsideBuilding(game.Player.Feet);
-            Vector3 centre = eyes.position + eyes.forward * (indoors ? 1.6f : 3.5f);
-            float radius = indoors ? 1 : 4;
-            for (int i = 0; i < (indoors ? 1 : 5); i++)
+            var feet=game.Player.Feet;
+            // Dust from a suspended ceiling is emitted by the fixtures themselves.
+            if(world.IsInsideBuilding(feet)) return;
+            var streetDelta=feet-Source;
+            if(2+age*PressureSpeed < Mathf.Sqrt(streetDelta.x*streetDelta.x+streetDelta.z*streetDelta.z)) return;
+            Vector3 centre = eyes.position + eyes.forward * 3.5f;
+            const float radius=4;
+            for (int i = 0; i < (age<28 ? 5 : 2); i++)
             {
                 Vector3 at = centre + new Vector3((Noise01()-.5f)*radius*2, Noise01()*radius, (Noise01()-.5f)*radius*2);
                 Emit(at, new Vector3(.18f+Noise01()*.3f, -.24f-Noise01()*.38f, .11f),
-                    new Color(.76f,.74f,.68f, indoors ? .36f : .64f), .013f+Noise01()*.027f, 1.6f+Noise01()*2);
+                    new Color(.76f,.74f,.68f, .58f), .013f+Noise01()*.027f, 1.6f+Noise01()*2);
             }
         }
 
         void OnDestroy()
         {
+            ClearWetWave();
             if (visible) RestoreAtmosphere();
             RestoreArchitecture();
             DisposeFront();

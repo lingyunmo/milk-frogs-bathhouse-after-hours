@@ -336,6 +336,7 @@ namespace AfterHours
             {
                 world.SetBrineBlast(false);
                 world.HideBrineFeed();
+                world.StartEastWinch(-1);
                 ResetPA();
                 Player.SetTorch(false);
                 var last = NightSave.Read();

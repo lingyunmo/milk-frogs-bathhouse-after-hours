@@ -140,9 +140,10 @@ namespace AfterHours
             {
                 internal readonly Vector3 Center, Travel, Angles;
                 internal readonly float Lift, Duration;
-                internal Shard(Vector3 center,Vector3 travel,Vector3 angles,float lift,float duration)
+                internal readonly bool DropsPastEave;
+                internal Shard(Vector3 center,Vector3 travel,Vector3 angles,float lift,float duration,bool dropsPastEave=false)
                 {
-                    Center=center; Travel=travel; Angles=angles; Lift=lift; Duration=duration;
+                    Center=center; Travel=travel; Angles=angles; Lift=lift; Duration=duration; DropsPastEave=dropsPastEave;
                 }
             }
 
@@ -157,13 +158,17 @@ namespace AfterHours
                 var v=upright ? Vector3.up : Vector3.forward;
                 var outward=Vector3.Cross(v,u);
                 float width=Vector3.Dot(bounds.size,u),length=Vector3.Dot(bounds.size,v),thickness=Vector3.Dot(bounds.size,outward);
-                int columns=Mathf.Clamp(Mathf.CeilToInt(width/3.8f),2,7);
+                bool roof=source.name!="来水暗孔";
+                int columns=roof?Mathf.Clamp(Mathf.CeilToInt(width/2.3f),1,18):Mathf.Clamp(Mathf.CeilToInt(width/3.8f),2,7);
+                int rows=roof?Mathf.Clamp(Mathf.CeilToInt(length/2.15f),1,14):2;
                 float Hash(int x,int y) => Mathf.Repeat(Mathf.Sin(x*61.27f+y*16.17f+Origin.x*.46f+Origin.z*.37f)*4084.7f,1);
                 Vector3 Corner(int col,int row)
                 {
                     float across=col/(float)columns;
-                    if (col>0 && col<columns) across+=(Hash(col,row)-.5f)*.54f/columns;
-                    float along=row==0 ? 0 : row==2 ? 1 : (upright ? .48f : .18f)+Hash(col,3)*.13f;
+                    if (col>0 && col<columns) across+=(Hash(col,row)-.5f)*(roof?.38f:.54f)/columns;
+                    float along=(float)row/rows;
+                    if(row>0 && row<rows) along=roof?along+(Hash(row+9,col)-.5f)*.36f/rows
+                        :(upright?.48f:.18f)+Hash(col,3)*.13f;
                     return u*((across-.5f)*width)+v*((along-.5f)*length);
                 }
                 var positions=new List<Vector3>(); var tex=new List<Vector2>(); var triangles=new List<int>();
@@ -177,7 +182,7 @@ namespace AfterHours
                     triangles.Add(first); triangles.Add(first+1); triangles.Add(first+2);
                     triangles.Add(first); triangles.Add(first+2); triangles.Add(first+3);
                 }
-                for(int row=0; row<2; row++)
+                for(int row=0; row<rows; row++)
                 for(int col=0; col<columns; col++)
                 {
                     var a=Corner(col,row); var b=Corner(col+1,row); var c=Corner(col+1,row+1); var d=Corner(col,row+1);
@@ -190,27 +195,52 @@ namespace AfterHours
                     Face(b+normal,a+normal,a-normal,b-normal);
                     var centre=(a+b+c+d)*.25f;
                     float variation=Hash(col+4,row+6), sign=Hash(col,row+4)-.5f;
-                    bool ejected=upright ? row==1 || col%2==0 : row==0 && (col%3!=1 || columns==2);
-                    Vector3 travel, angle;
-                    float lift;
-                    if (ejected)
+                    if(roof)
                     {
-                        var eject=upright ? outward : -v;
-                        travel=eject*(1.7f+variation*2.3f)+u*sign*2;
-                        angle=new Vector3(17+sign*29,sign*39,sign*23);
-                        // Pieces settle on an edge beside their own frontage, outside the route.
-                        if(upright) angle=new Vector3(0,sign*68,70+variation*24);
-                        float tiltHeight=upright ? width/columns*.49f : Mathf.Max(length*.22f,width/columns)*.24f;
-                        travel.y=-Origin.y-centre.y+Mathf.Max(.11f,tiltHeight);
-                        lift=1.8f+2.9f*variation;
+                        // These buildings retain their load-bearing deck. Only a small piece of a
+                        // single-storey rear eave can leave it, over a solid wall and verified apron.
+                        Vector3 angle=new(2+variation*8,sign*5,sign*8);
+                        Vector3 travel=new(sign*.15f,0,(variation-.48f)*.18f);
+                        float support=bounds.min.y;
+                        bool drop=false;
+                        if(row==rows-1 && (col==1 || col==columns-2) && source.name=="沿街房屋屋顶"
+                            && bounds.min.y<4.8f && width>=8 && length>=5)
+                        {
+                            var rear=Origin+centre;
+                            float radius=Mathf.Max((a-centre).magnitude,(b-centre).magnitude,
+                                (c-centre).magnitude,(d-centre).magnitude)+.08f;
+                            rear.z=bounds.max.z+radius+.16f;
+                            if(TryLandBehindWall(bounds,rear,radius,out float ground))
+                            {
+                                drop=true; support=ground; travel=rear-Origin-centre;
+                                angle=new(2+variation*4,sign*17,sign*5);
+                            }
+                        }
+                        var turn=Quaternion.Euler(angle);
+                        float bottom=float.PositiveInfinity;
+                        // Solve contact from the rotated solid piece, including its thickness.
+                        // Estimating by roof length stranded entire plates upright at head height.
+                        foreach(var corner in new[]{a,b,c,d})
+                            bottom=Mathf.Min(bottom,(turn*(corner-centre+normal)).y,(turn*(corner-centre-normal)).y);
+                        travel.y=support+.009f-Origin.y-centre.y-bottom;
+                        pieces.Add(new Shard(centre,travel,angle,drop?1.1f+variation:.16f+variation*.48f,
+                            1.4f+variation*.7f,drop));
                     }
                     else
                     {
-                        travel=new Vector3(sign*.24f,-.15f-variation*.31f,.08f);
-                        angle=new Vector3(sign*3,.5f,sign*2);
-                        lift=.12f+variation*.15f;
+                        bool ejected=upright? row==1||col%2==0 : row==0&&(col%3!=1||columns==2);
+                        var eject=upright?outward:-v;
+                        var travel=ejected?eject*(1.7f+variation*2.3f)+u*sign*2:new Vector3(sign*.24f,-.15f-variation*.31f,.08f);
+                        var angle=ejected?(upright?new Vector3(0,sign*68,70+variation*24):new Vector3(17+sign*29,sign*39,sign*23))
+                            :new Vector3(sign*3,.5f,sign*2);
+                        if(ejected)
+                        {
+                            float clearance=upright?width/columns*.49f:Mathf.Max(length*.22f,width/columns)*.24f;
+                            travel.y=-Origin.y-centre.y+Mathf.Max(.11f,clearance);
+                        }
+                        pieces.Add(new Shard(centre,travel,angle,ejected?1.8f+2.9f*variation:.12f+variation*.15f,
+                            1.4f+variation*.70f));
                     }
-                    pieces.Add(new Shard(centre,travel,angle,lift,1.4f+variation*.70f));
                 }
 
                 var node=new GameObject("断裂的"+source.name);
@@ -229,6 +259,32 @@ namespace AfterHours
                 broken.enabled=false;
             }
 
+            static bool TryLandBehindWall(Bounds roofBounds,Vector3 target,float radius,out float height)
+            {
+                height=0;
+                // The rear strip may contain a door, steps, a parked vehicle or the next shop.
+                // Approve a blank facade and an empty, level patch before moving any geometry.
+                var cast=new Vector3(target.x,1.15f,target.z);
+                if(!Physics.Raycast(cast,Vector3.back,out var wall,radius+1.6f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                    || wall.collider.name!="实心墙体") return false;
+                Bounds backWall=wall.collider.bounds;
+                if(backWall.max.z<roofBounds.max.z-1.0f || backWall.size.y<2.25f
+                    || backWall.min.x>target.x-radius-.45f || backWall.max.x<target.x+radius+.45f) return false;
+                float low=float.PositiveInfinity,high=float.NegativeInfinity;
+                foreach(var sample in new[]{Vector2.zero,new Vector2(-radius,-radius),new Vector2(radius,-radius),
+                    new Vector2(-radius,radius),new Vector2(radius,radius)})
+                {
+                    Vector3 probe=new(target.x+sample.x,.80f,target.z+sample.y);
+                    if(!Physics.Raycast(probe,Vector3.down,out var ground,1.15f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                        || ground.normal.y<.96f || ground.point.y>.14f) return false;
+                    low=Mathf.Min(low,ground.point.y);high=Mathf.Max(high,ground.point.y);
+                }
+                if(high-low>.08f || Physics.CheckBox(new Vector3(target.x,high+.97f,target.z),
+                    new Vector3(radius+.05f,.84f,radius+.05f),Quaternion.identity,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    return false;
+                height=high;return true;
+            }
+
             internal void Pose(float time)
             {
                 if(!intact || !broken) return;
@@ -240,7 +296,14 @@ namespace AfterHours
                     var piece=pieces[i];
                     float t=Mathf.Clamp01((time-Delay)/piece.Duration);
                     var rotation=Quaternion.Euler(piece.Angles*(t*(2-t)));
-                    var offset=piece.Travel*(t*(2-t))+Vector3.up*(piece.Lift*(4*t*(1-t)));
+                    var offset=piece.Travel*(t*(2-t));
+                    if(piece.DropsPastEave)
+                    {
+                        float slide=Mathf.Clamp01(t/.62f);
+                        float fall=Mathf.InverseLerp(.43f,1,t);
+                        offset=new Vector3(piece.Travel.x*slide,piece.Travel.y*fall*fall,piece.Travel.z*slide);
+                    }
+                    offset.y+=piece.Lift*(4*t*(1-t));
                     for(int j=i*24;j<(i+1)*24;j++)
                     {
                         verts[j]=piece.Center+offset+rotation*(rest[j]-piece.Center);

@@ -14,7 +14,8 @@ namespace AfterHours
 
     internal sealed partial class NightBrineBlast
     {
-        const float FrontDuration = 12.5f;
+        // The west ends of the main building and service yard sit beyond the old 233 m cutoff.
+        const float FrontDuration = 17.5f;
         static readonly int Radius = Shader.PropertyToID("_Radius");
         readonly AudioSource[] masonry = new AudioSource[3];
         readonly AudioLowPassFilter[] masonryFilters = new AudioLowPassFilter[3];
@@ -27,7 +28,7 @@ namespace AfterHours
         float receptionAge = -1, receptionStrength;
         internal bool PressureFeedbackActive => receptionAge >= 0;
         bool pressurePassed;
-        internal float FrontRadius => frontTime < 0 ? 0 : 2 + 18.5f * frontTime;
+        internal float FrontRadius => frontTime < 0 ? 0 : 2 + PressureSpeed * frontTime;
         internal bool PressurePassed => pressurePassed;
 
         void BuildFront()
@@ -39,6 +40,7 @@ namespace AfterHours
             node.transform.position = Source;
             frontMaterial = new Material(Resources.Load<Shader>("BrineDustFront"));
             frontMaterial.SetTexture("_Noise",noise);
+            frontMaterial.SetFloat("_Reach",2+FrontDuration*PressureSpeed);
             // The upturned lip travels fastest at ankle height. A sloping wake trails it.
             Vector2[] profile = {new(-8.2f,-.18f),new(-5.4f,.94f),new(-3.5f,2.8f),
                 new(-1.7f,4.4f),new(-.45f,3.6f),new(.86f,2.08f),new(2.4f,-.18f)};
@@ -64,7 +66,7 @@ namespace AfterHours
                 }
             }
             frontMesh = new Mesh { name="尘浪横截面", vertices=vertices, uv=uv, triangles=indices };
-            frontMesh.bounds = new Bounds(Vector3.up*3,new Vector3(490,16,490));
+            frontMesh.bounds = new Bounds(Vector3.up*3,new Vector3(2*(FrontDuration*PressureSpeed+12),16,2*(FrontDuration*PressureSpeed+12)));
             node.AddComponent<MeshFilter>().sharedMesh=frontMesh;
             frontRenderer=node.AddComponent<MeshRenderer>();
             frontRenderer.sharedMaterial=frontMaterial;
@@ -117,7 +119,9 @@ namespace AfterHours
             var eyes=game.Player.Eyes;
             Vector3 delta=eyes.position-Source;
             float distance=new Vector2(delta.x,delta.z).magnitude;
-            if(radius>7 && Mathf.Abs(radius-distance)<42 && (frontDustClock-=dt)<=0)
+            bool sheltered=world.IsInsideBuilding(game.Player.Feet);
+            frontMaterial.SetFloat("_Shelter",sheltered?1:0);
+            if(!sheltered && radius>7 && Mathf.Abs(radius-distance)<42 && (frontDustClock-=dt)<=0)
             {
                 frontDustClock=.15f;
                 float bearing=Mathf.Atan2(delta.x,delta.z);
@@ -134,7 +138,6 @@ namespace AfterHours
             if(!pressurePassed && radius>=distance)
             {
                 pressurePassed=true;
-                bool sheltered=world.IsInsideBuilding(game.Player.Feet);
                 float far=Mathf.Lerp(1,.38f,Mathf.InverseLerp(40,210,distance));
                 pressureSound.volume=(sheltered ? .43f : .88f)*far;
                 pressureSound.pitch=sheltered ? .78f : 1;
