@@ -103,19 +103,21 @@ namespace AfterHours
             {
                 var land=victim.feet+away*.90f;
                 if(!GuardWall(victim.feet,land)) victim.feet=land;
+                drifters[victim].Hit();
                 victim.stride+=1.8f;
                 PoseDrifter(victim);
                 return false;
             }
-            var body=drifters[victim];
-            var skin=body.GetComponent<Renderer>();
-            skin.GetPropertyBlock(brineCloth);
-            brineCloth.SetFloat("_StepRate",0);
-            skin.SetPropertyBlock(brineCloth);
+            DropDrifter(victim,away);
+            return true;
+        }
+
+        void DropDrifter(BrineEcho victim,Vector3 away)
+        {
+            var body=drifters[victim].transform;
             drifters.Remove(victim);
             State.brine.echoes.Remove(victim);
             downed.Add(new FallingCoat { skin=body,start=body.position,away=away,rotation=body.rotation });
-            return true;
         }
 
         void TickGuardFalls(float dt)
@@ -129,7 +131,8 @@ namespace AfterHours
                 var axis=Vector3.Cross(Vector3.up,body.away).normalized;
                 body.skin.rotation=Quaternion.AngleAxis(86*angle,axis)*body.rotation;
                 var pos=body.start+body.away*(1.02f*fall);
-                pos.y=Mathf.Lerp(body.start.y,.10f,angle)+.19f*Mathf.Sin(fall*Mathf.PI);
+                float landing=body.start.y-(BrineWorkerMesh.Middle-.19f)*body.skin.lossyScale.y;
+                pos.y=Mathf.Lerp(body.start.y,landing,angle)+.19f*Mathf.Sin(fall*Mathf.PI);
                 if(body.age>1.85f) pos.y-=.65f*(body.age-1.85f);
                 body.skin.position=pos;
                 if(prev<.48f && body.age>=.48f)

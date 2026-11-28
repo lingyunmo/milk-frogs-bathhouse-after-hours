@@ -7,8 +7,8 @@ namespace AfterHours
     {
         Transform monitorDoor;
         NightBrineMonitor monitorFilm;
-        GameObject monitorKey, monitorCard, monitorCover, monitorStandby, monitorOnline;
-        readonly TextMesh[] monitorLabels = new TextMesh[4];
+        GameObject monitorKey;
+        NightBrineMonitorDeck monitorDeck;
 
         void DressBrineInquiry()
         {
@@ -55,64 +55,7 @@ namespace AfterHours
             StreetRoomLight(hut, new(176.68f, 2.91f, -5.42f), new(-.3f, -.90f, .16f), new(.63f, .79f, .75f), 2.5f);
             StreetRoomLight(hut, new(180.68f, 2.80f, -3.53f), new(-.55f, -.69f, .47f), new(.86f, .78f, .65f), 2.4f);
             WorkLight("检修台的反射补光", new(179.32f, 2.06f, -3.45f), new(.77f, .81f, .77f), 2.15f, 3.75f);
-            var pc = BrineInquiry.Computer;
-            Decor("台式终端钢壳", pc + new Vector3(0, -.10f, .07f), new(1.04f, .28f, .42f), steel, hut);
-            Decor("检修槽蓝边", pc + new Vector3(0, .032f, -.081f), new(.62f, .035f, .19f), olive, hut);
-            monitorCover = Decor("烟熏检修盖", pc + new Vector3(0, .055f, -.08f), new(.66f, .028f, .22f), paintedIron, hut);
-            monitorCard = Decor("外露回放板", BrineInquiry.Recorder + new Vector3(.058f, 0, 0), new(.24f, .043f, .32f), olive, hut);
-            Decor("后面板信号插销", pc + new Vector3(.39f, .013f, -.14f), new(.091f, .06f, .095f), brass, hut);
-            var enamel = Trim(pc, paintedIron);
-            enamel.Box(new(178.69f,.878f,-2.46f), new(.65f,.062f,.285f));
-            var keys = Trim(pc, brass);
-            for (int row = 0; row < 3; row++)
-                for (int col = 0; col < 11; col++)
-                    keys.Box(new(178.448f + col*.046f, .920f, -2.408f - row*.05f), new(.036f,.022f,.039f));
-            keys.Box(new(178.705f,.920f,-2.558f), new(.28f,.022f,.034f));
-            for (int i = 0; i < 10; i++)
-                enamel.Box(new(179.67f+i*.023f, 1.12f,-2.345f), new(.009f,.012f,.093f));
-            WallSign("巡检终端   /   B 路", new(179.58f, 1.004f,-2.54f), 0, new(.48f,.085f), .052f);
-            var loom = Trim(pc, paintedIron);
-            for (int i = 0; i < 2; i++)
-            {
-                float x = 180.81f + .087f*i;
-                loom.Pipe(new(x, 1.76f, -1.73f), new(x, .79f, -1.84f), .022f);
-                loom.Pipe(new(x, .79f,-1.84f), new(179.78f, .79f,-2.03f-i*.044f), .022f);
-            }
-            var frame = BrineInquiry.Display;
-            Decor("巡检大屏铸框", frame + Vector3.forward * .110f, new(3.68f, 1.78f, .19f), paintedIron, hut);
-            var glass = Material(new Color(.015f, .025f, .022f));
-            glass.SetFloat("_Glossiness", .52f);
-            Decor("暗色防眩玻璃", frame, new(3.52f, 1.62f, .036f), glass, hut);
-            monitorStandby = Group("失步屏幕", hut, frame).gameObject;
-            monitorOnline = Group("巡检回放屏", hut, frame).gameObject;
-            ScreenText("无视频输入    B 路失步", monitorStandby.transform, frame + new Vector3(0, .075f, -.03f),
-                2.45f, .23f, new Color(.98f, .69f, .34f));
-            ScreenText("终端柜旁有检修盖", monitorStandby.transform, frame + new Vector3(0, -.18f, -.03f),
-                1.36f, .12f, new Color(.69f, .61f, .43f));
-            ScreenText(BrineInquiry.DisplayTitle, monitorOnline.transform, frame + new Vector3(0, .644f, -.037f),
-                2.4f, .15f, new Color(.77f, .95f, .79f));
-            ScreenText(BrineInquiry.DisplayWarning, monitorOnline.transform, frame + new Vector3(0, -.665f, -.038f),
-                2.90f, .155f, new Color(1, .71f, .39f));
-            var feeds = new Renderer[4];
-            for (int i = 0; i < feeds.Length; i++)
-            {
-                float x = (i % 2 == 0 ? -.84f : .84f), y = i < 2 ? .27f : -.26f;
-                var cell = frame + new Vector3(x, y, -.042f);
-                feeds[i] = GameObject.CreatePrimitive(PrimitiveType.Quad).GetComponent<Renderer>();
-                feeds[i].name = "留档画面 · " + BrineRoute.Marks[i].Place;
-                feeds[i].transform.SetParent(monitorOnline.transform, true);
-                feeds[i].transform.position = cell + Vector3.left * .37f;
-                feeds[i].transform.localScale = new(.80f, .43f, 1);
-                feeds[i].GetComponent<Collider>().enabled = false;
-                monitorLabels[i] = ScreenText(BrineRoute.Marks[i].Place, monitorOnline.transform,
-                    cell + Vector3.right * .455f, .72f, .132f, new Color(.77f, .95f, .79f));
-            }
-            monitorFilm = hut.gameObject.AddComponent<NightBrineMonitor>();
-            monitorFilm.SetFeeds(feeds, monitorStandby, monitorOnline, signFont);
-            var glow = monitorOnline.AddComponent<Light>();
-            glow.type = LightType.Point; glow.color = new Color(.39f, .78f, .65f); glow.range = 3.9f;
-            glow.intensity = 1.1f; glow.shadows = LightShadows.None;
-            monitorOnline.SetActive(false);
+            DressPlaybackDesk(hut);
         }
 
         void WorkLight(string label, Vector3 at, Color color, float intensity, float range)
@@ -168,14 +111,12 @@ namespace AfterHours
             bool open = run.inquiry >= BrineInquiryStep.Open;
             monitorDoor.localRotation = Quaternion.Euler(0, open ? -91 : 0, 0);
             monitorKey.SetActive(run.inquiry == BrineInquiryStep.Sealed);
-            monitorCover.SetActive(run.inquiry < BrineInquiryStep.Fault || run.inquiry == BrineInquiryStep.Online);
-            monitorCard.SetActive(run.inquiry < BrineInquiryStep.Card);
-            bool online = run.inquiry == BrineInquiryStep.Online;
-            monitorStandby.SetActive(!online);
-            monitorOnline.SetActive(online);
-            monitorFilm.Power(online, run.wheel);
-            for (int i = 0; i < monitorLabels.Length; i++)
-                monitorLabels[i].color = (run.rubbings & (1 << i)) == 0 ? new Color(.74f, .90f, .77f) : new Color(1f, .74f, .40f);
+            monitorDeck.Restore(run.inquiry);
+            monitorFilm.SetRecord(run.inquiry);
         }
+
+        internal void TestMonitorLine() => monitorFilm.TryLive();
+        internal void StartMonitorTape() => monitorFilm.Roll();
+        internal void NextMonitorShot() => monitorFilm.Next();
     }
 }

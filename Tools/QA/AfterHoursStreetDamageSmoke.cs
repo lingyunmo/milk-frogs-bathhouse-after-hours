@@ -26,6 +26,13 @@ namespace AfterHours
                 "卷帘缺少连续钢叶、弯折与卷边");
             var jet=stream.GetComponent<MeshFilter>().sharedMesh;
             Require(jet.colors32.Length==jet.vertexCount,"水束缺少沿下落方向的分股数据");
+            var station=street.Find("水文站南檐排水口");
+            var splash=station.Find("水打在箅齿上");
+            var apron=station.Find("测站泄水石坪");
+            var paper=street.Find("照相馆街面取件橱窗/弹开的相纸夹/夹在玻璃后的认领相片").GetComponent<MeshFilter>().sharedMesh;
+            Require(paper.subMeshCount==2 && paper.bounds.size.z>.035f,"相纸缺少独立纸边或翘起的纸角");
+            Require(apron.GetComponent<MeshFilter>().sharedMesh.vertexCount>200 && !apron.GetComponent<Collider>(),
+                "泄水石坪缺少错缝或挡住玩家");
             bool Near(Vector3 a,Vector3 b)=> (a-b).sqrMagnitude<.00001f;
             float Arrival(Transform item)
             {
@@ -35,7 +42,7 @@ namespace AfterHours
             world.PoseBrineStreetDamage(-1);
             Vector3[] whole=pane.vertices;
             Color normal=lamp.color;
-            Require(!stream.gameObject.activeSelf&&!puddle.gameObject.activeSelf,"水在冲击前已流出");
+            Require(!stream.gameObject.activeSelf&&!puddle.gameObject.activeSelf&&!splash.gameObject.activeSelf,"水在冲击前已流出");
             Require(Quaternion.Angle(hinge.localRotation,Quaternion.identity)<.01f,"卷帘初始姿态");
 
             world.PoseBrineStreetDamage(Arrival(glass)+.20f);
@@ -54,6 +61,11 @@ namespace AfterHours
             Vector4 center=puddle.GetComponent<MeshRenderer>().sharedMaterial.GetVector("_ImpactUV");
             Vector3 ripple=puddle.TransformPoint(new Vector3(center.x,0,center.y));
             Vector3 landed=stream.TransformPoint(BrineStreetWater.JetLanding);
+            var hit=splash.position;
+            Require(splash.gameObject.activeSelf && (new Vector2(hit.x,hit.z)-new Vector2(landed.x,landed.z)).sqrMagnitude<.0001f,
+                "飞滴不在实际冲水落点");
+            Require(apron.GetComponent<Renderer>().sharedMaterial.GetVector("_WetSourceA").z>1,
+                "管口断开后邻近石坪仍保持干燥");
             Require((new Vector2(ripple.x,ripple.z)-new Vector2(landed.x,landed.z)).sqrMagnitude<.0009f,"水纹偏离水束着地点");
             Require(Quaternion.Angle(hinge.localRotation,Quaternion.identity)>12&&lamp.color.g<normal.g*.6f,"卷帘与应急灯无余波");
             Require(!glass.GetComponent<Collider>()&&!stream.GetComponent<Collider>()&&!puddle.GetComponent<Collider>(),"装饰挡住街面通行");

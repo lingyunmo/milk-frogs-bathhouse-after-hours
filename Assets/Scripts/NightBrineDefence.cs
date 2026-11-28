@@ -15,14 +15,16 @@ namespace AfterHours
             new(30,.04f,35), new(50,.04f,14), new(70,.04f,-3), new(118,.04f,-29),
             new(154,.04f,5), new(197,.04f,12), new(248,.04f,11), new(289,.04f,-5),
             new(314,.04f,16), new(268,.04f,13), new(330,.04f,-17) };
-        readonly Dictionary<BrineEcho,Transform> drifters = new();
+        readonly Dictionary<BrineEcho,BrineDrifterRig> drifters = new();
         Material drifterSkin, tracerInk;
+        BrineWorkerMesh workerMesh;
         readonly MaterialPropertyBlock brineCloth = new();
         void ReleaseBrineMaterials()
         {
             ReleaseBrineDetector();
             if(saltWater) Destroy(saltWater);
             if (drifterSkin) Destroy(drifterSkin);
+            if (workerMesh!=null) Destroy(workerMesh.Skin);
             if (tracerInk) Destroy(tracerInk);
         }
         LineRenderer bolt;
@@ -71,6 +73,7 @@ namespace AfterHours
             if(State.brine.arming) { world.PreloadBrineMedia(); hunter.JoinGuard(Guard); }
             bool winding=State.brine.stage==BrineStage.Flight && !State.brine.gateReleased && State.brine.gateLift>0;
             world.StartEastWinch(winding ? State.brine.gateLift : -1);
+            world.ResetThreshold();
             if(!State.brine.Live) return;
             hunter.JoinGuard(State.brine.gateReleased ? Escort : winding ? Winch : Guard);
             foreach(var echo in State.brine.echoes) SpawnVisual(echo);
@@ -82,46 +85,29 @@ namespace AfterHours
             {
                 drifterSkin=new Material(Resources.Load<Shader>("BrineSilhouette"));
                 drifterSkin.mainTexture=Resources.Load<Texture2D>("BrineDrifter");
+                drifterSkin.SetTexture("_Weave",Resources.Load<Texture2D>("Finishes/LinenNormal"));
+                drifterSkin.SetTexture("_Linen",Resources.Load<Texture2D>("Finishes/LinenColor"));
             }
-            var go=GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name="潮返者";
-            go.GetComponent<Collider>().enabled=false;
-            var renderer=go.GetComponent<Renderer>();
-            renderer.sharedMaterial=drifterSkin;
-            DressDrifter(renderer,echo);
+            workerMesh ??= new BrineWorkerMesh();
+            var go=new GameObject("潮返者");
             go.transform.SetParent(transform,false);
             float height=echo.kind switch { DrifterKind.Dredger=>2.15f, DrifterKind.Runner=>1.57f, _=>1.83f+.06f*(echo.lane%3) };
-            go.transform.localScale=new Vector3(height*(echo.kind==DrifterKind.Dredger?.78f:.66f),height,1);
-            drifters.Add(echo,go.transform);
+            var rig=go.AddComponent<BrineDrifterRig>();
+            DressDrifter(rig.Bind(workerMesh,drifterSkin,echo,height),echo);
+            drifters.Add(echo,rig);
             PoseDrifter(echo);
         }
 
         void DressDrifter(Renderer renderer,BrineEcho echo)
         {
-            brineCloth.SetFloat("_Phase",echo.stride);
             brineCloth.SetFloat("_Crust",echo.armoured?1:0);
-            brineCloth.SetFloat("_StepRate",echo.kind==DrifterKind.Runner?9:echo.kind==DrifterKind.Dredger?3.2f:5);
             brineCloth.SetColor("_Coat",echo.kind switch {
                 DrifterKind.Runner=>new Color(1,.54f,.32f), DrifterKind.Dredger=>new Color(.56f,.80f,.84f),
                 _=>new Color(.73f,.87f,.79f) });
             renderer.SetPropertyBlock(brineCloth);
         }
 
-        void PoseDrifter(BrineEcho echo)
-        {
-            var skin=drifters[echo];
-            float sway=Mathf.Sin(echo.stride);
-            skin.position=echo.feet+Vector3.up*(skin.localScale.y*.5f+.032f*Mathf.Abs(sway));
-            Vector3 away=skin.position-Player.Eyes.position; away.y=0;
-            if(away.sqrMagnitude>.01f)
-                skin.rotation=Quaternion.LookRotation(away)*Quaternion.Euler(0,0,3.2f*sway);
-            if(echo.fromGrate && echo.emergence<1.42f)
-            {
-                float up=Mathf.SmoothStep(0,1,Mathf.Clamp01((echo.emergence-.24f)/1.18f));
-                skin.position-=Vector3.up*((1-up)*1.43f);
-                skin.rotation*=Quaternion.Euler(-32*(1-up),0,-13*(1-up));
-            }
-        }
+        void PoseDrifter(BrineEcho echo,float dt=0) => drifters[echo].Pose(echo,dt);
 
         void RemoveEcho(BrineEcho echo)
         {
@@ -143,6 +129,7 @@ namespace AfterHours
             Player.SetProjectorHeat(r.heat,r.overheated);
             if(!r.Fighting)
             {
+                world.PoseHatch(0, Focus==brineExit ? Hold : 0);
                 if(!r.gateReleased) hunter.GuardStep(Winch,Winch+Vector3.right,dt,false,5.1f);
                 else TickBrineGuard(dt,true);
                 if(!r.gateReleased && (hunter.Position-Winch).sqrMagnitude<.05f)
@@ -173,7 +160,7 @@ namespace AfterHours
                         var to=new Vector3(Player.Feet.x,echo.feet.y,Player.Feet.z);
                         if((to-echo.feet).sqrMagnitude<100 && FloorRoutes.CanMove(echo.feet,to))
                             echo.feet=Vector3.MoveTowards(echo.feet,to,dt*1.9f);
-                        echo.stride+=dt*6; PoseDrifter(echo);
+                        echo.stride+=dt*6; PoseDrifter(echo,dt);
                         if(ContactPlayer(echo)) return;
                     }
                     if((r.escapeTime-=dt)<=0) EndBrine(false);
@@ -215,7 +202,7 @@ namespace AfterHours
                     {
                         soundscape.Play(echo.feet,"tool",1); SprayBrine(echo.feet+Vector3.up*.24f,Vector3.forward,12);
                     }
-                    PoseDrifter(echo); advancing++; continue;
+                    PoseDrifter(echo,dt); advancing++; continue;
                 }
                 Vector3 goal;
                 {
@@ -238,7 +225,7 @@ namespace AfterHours
                 }
                 echo.feet=Vector3.MoveTowards(echo.feet,goal,dt*BrineRoute.Speed(echo,r.wave));
                 echo.stride+=dt*(echo.kind==DrifterKind.Runner?8.5f:4.5f+.36f*(echo.lane%3));
-                PoseDrifter(echo);
+                PoseDrifter(echo,dt);
                 if(ContactPlayer(echo)) return;
                 float left=(BrineRoute.Breach(echo.lane)-echo.feet).magnitude;
                 if(left<.24f)
@@ -300,13 +287,14 @@ namespace AfterHours
             if(FloorRoutes.CanMove(echo.feet,step) && Physics.Raycast(step+Vector3.up*.32f,Vector3.down,.65f,
                 ~(1<<NightPlayer.PlayerLayer),QueryTriggerInteraction.Ignore)) echo.feet=step;
             echo.stride+=dt*(hunting?6.4f:4.5f);
-            PoseDrifter(echo);
+            PoseDrifter(echo,dt);
         }
 
         bool ContactPlayer(BrineEcho echo)
         {
             if(contactIn>0 || (echo.feet-Player.Feet).sqrMagnitude>=1.55f ||
                 Physics.Linecast(echo.feet+Vector3.up,Player.Eyes.position,~(1<<NightPlayer.PlayerLayer),QueryTriggerInteraction.Ignore)) return false;
+            drifters[echo].Reach();
             contactIn=1.25f; State.brine.breath-=25; grade?.Shock();
             soundscape.Play(Player.Feet,"land",.8f);
             if(State.brine.breath>0) return false;
@@ -353,8 +341,9 @@ namespace AfterHours
             soundscape.Play(eye.position+eye.forward*.3f,"brine-shot",.78f);
             if(hit==null) return;
             soundscape.Play(hit.feet,"brine-hit",.66f);
+            drifters[hit].Hit();
             if(hit.armoured) return;
-            if(--hit.life<=0) RemoveEcho(hit);
+            if(--hit.life<=0) DropDrifter(hit,Vector3.ProjectOnPlane(ray.direction,Vector3.up).normalized);
             else if(hit.lane<3 && hit.kind!=DrifterKind.Runner) hit.feet.x=Mathf.Max(BrineRoute.Mouth(hit.lane).x,hit.feet.x-.46f);
         }
 
@@ -381,7 +370,7 @@ namespace AfterHours
             run.stage=throughHatch ? BrineStage.Clear : BrineStage.Overrun;
             State.escaped=throughHatch; State.ended=true; State.detained=false;
             RestoreBrineScene();
-            world.FlareBrineBlast();
+            if(!throughHatch) world.FlareBrineBlast();
             SaveProgress();
             SetScreen(throughHatch ? NightScreen.Escaped : NightScreen.Caught);
         }

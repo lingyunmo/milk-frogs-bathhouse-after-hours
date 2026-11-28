@@ -172,6 +172,45 @@ def gate_winch():
     take.render("east-gate-winch",prefix="")
 
 
+def threshold():
+    # Bolt falls free, hinge complains, then the return spring takes the weight of the steel leaf.
+    take = Take(2.95, 87171)
+    for t, strength in ((.012, .35), (.081, .51), (.145, .29), (.27, .18)):
+        take.ring(t, .31, [(144,.66,16),(503,.42,14),(1172,.28,20)],strength,1.2)
+        take.noise(t,.12,(205,5400),27,strength)
+    for i, t in enumerate(np.linspace(.31, .95, 16)):
+        take.ring(t,.14,[(349,.4,20),(696,.4,37),(1613,.27,34)],.09+.075*np.sin(i*.22),1,1+.016*i)
+    take.noise(2.48,.20,(74,1370),25,.74)
+    take.ring(2.49,.44,[(81,.80,10),(172,.50,13),(415,.22,16)],.84,1)
+    take.noise(2.57,.09,(660,5200),33,.27)
+    take.reflections(((.030,.18),(.067,.10)))
+    take.render("east-panic-bar",prefix="")
+    # Three damped knuckle strikes from behind the door, each slightly differently placed.
+    knocks=Take(1.49, 87172)
+    for t, strength, pitch in ((.022,.78,1),(.33,.61,1.11),(.82,.84,.91)):
+        knocks.noise(t,.13,(110,1370),42,strength*.76)
+        knocks.ring(t,.56,[(104,.65,21),(227,.55,17),(349,.21,20),(618,.12,24)],strength,1.12,pitch)
+    knocks.reflections(((.047,.13),(.093,.06)))
+    knocks.render("east-door-answer",prefix="")
+
+    # The concrete parapet shelters the landing. Water folds against the quay below
+    # the listener; the loose wire overhead sings briefly between the shoe sounds.
+    bank = Take(8.3, 87173)
+    t = np.arange(len(bank.samples)) / RATE
+    wind = sosfilt(butter(3, [45, 430], fs=RATE, btype="bandpass", output="sos"),
+                   bank.random.normal(size=len(t)))
+    air = .5 + .2*np.sin(t*1.1) + .1*np.cos(t*3.1)
+    fade = np.clip((t-.55)/1.18,0,1) * np.clip((8.3-t)/1.6,0,1)
+    bank.samples += wind * air * fade
+    for onset, gain in ((1.34,.27),(2.53,.19),(4.26,.32),(5.33,.14),(6.20,.24)):
+        wash = sosfilt(butter(2,[190,1850],fs=RATE,btype="bandpass",output="sos"),
+                       bank.random.normal(size=RATE))
+        swell = np.sin(np.linspace(0,np.pi,RATE))**1.6
+        bank.place(onset,wash*swell*gain)
+    bank.ring(1.92,1.32,[(530,.42,2.1),(1107,.12,3.6)],.027,1)
+    bank.render("east-quay-air",prefix="")
+
+
 if __name__ == "__main__":
-    for bake in (glazing, shutter, pipe, floor, tray, seep, crunch, gate_winch):
+    for bake in (glazing, shutter, pipe, floor, tray, seep, crunch, gate_winch, threshold):
         bake()

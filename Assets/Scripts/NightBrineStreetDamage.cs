@@ -82,6 +82,7 @@ namespace AfterHours
             leakPool = Group("沿坡脚流向地漏的水", station, new(at.x,.035f,at.z-.83f));
             poolSkin=BrineWetMaterial("路缘水膜",2);
             BrineStreetMesh(leakPool, "排水口浅水", poolSkin, BrineStreetWater.MakePool());
+            DressPipeStand(station);
         }
 
         void DressPhotoCase()
@@ -99,14 +100,11 @@ namespace AfterHours
             Trim(at, steel).Box(at+new Vector3(0,.704f,.095f), new(2.32f,.046f,.42f));
             var backing = Decor("橱窗背绒", at+Vector3.forward*.136f, new(2.01f,1.20f,.016f), paintedIron,store);
             Surface(backing, paintedIron, .8f);
-            EnamelFace(store, "橱窗里的值夜合影", "Interface/FloodWatch", at+new Vector3(-.38f,.018f,.104f),new(.91f,.71f));
-            streetDamageResources.Add(store.Find("橱窗里的值夜合影").GetComponent<Renderer>().sharedMaterial);
+            PhotoPrint(store,"橱窗里的值夜合影","Interface/FloodWatch",at+new Vector3(-.38f,.018f,.104f),new(.91f,.71f),.026f);
             photoClip = Group("弹开的相纸夹", store, at+new Vector3(.43f,.339f,.091f));
-            EnamelFace(photoClip, "夹在玻璃后的认领相片", "Interface/Items/LostPair",
-                photoClip.position+new Vector3(0,-.29f,0), new(.53f,.56f));
-            streetDamageResources.Add(photoClip.Find("夹在玻璃后的认领相片").GetComponent<Renderer>().sharedMaterial);
-            var clips = Trim(at, brass);
-            clips.Box(photoClip.position+Vector3.up*.01f,new(.10f,.054f,.065f));
+            PhotoPrint(photoClip,"夹在玻璃后的认领相片","Interface/Items/LostPair",
+                photoClip.position+new Vector3(0,-.29f,0),new(.53f,.56f),.043f);
+            PhotoCaseHardware(store);
             BankProp(store,"industrial_wall_sconce","冲印店檐灯", at+new Vector3(-1.36f,.35f,.12f),new(.20f,.37f,.22f));
             Fixture(at+new Vector3(-1.18f,.47f,-.32f),new Vector3(.85f,-.34f,.34f),
                 new Color(.90f,.72f,.48f),1.36f,3.6f,82,.002f);
@@ -207,10 +205,15 @@ namespace AfterHours
             leakPool.gameObject.SetActive(leak>0);
             float flood=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.56f,3.2f,gauge));
             leakPool.localScale=new Vector3(flood,1,flood);
+            bool striking=leak>.996f;
+            splashFoot.gameObject.SetActive(striking);
+            var landing=leakStream.TransformPoint(BrineStreetWater.JetLanding);
+            splashFoot.position=new(landing.x,.039f,landing.z);
+            jointPaving.SetVector("_WetSourceA",new Vector4(landing.x,landing.z,1.27f*flood,.66f*flood));
             if(flood>.025f)
             {
-                Vector3 landing=leakPool.InverseTransformPoint(leakStream.TransformPoint(BrineStreetWater.JetLanding));
-                poolSkin.SetVector("_ImpactUV",new Vector4(landing.x,landing.z,0,0));
+                var point=leakPool.InverseTransformPoint(landing);
+                poolSkin.SetVector("_ImpactUV",new Vector4(point.x,point.z,0,0));
             }
 
             float photo=age-BrineStreetArrival(PhotoCase);
